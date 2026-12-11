@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Interview history | PrepHire</title>
+    <link rel="stylesheet" href="/static/studio.css">
+</head>
+<body>
+<header><span class="brand">Prephire</span><a href="/dashboard">Dashboard</a><a href="/logout">Sign out</a></header>
+<main>
+    <h1>Interview history</h1>
+    <p th:if="${entries.isEmpty()}">You have no completed interview reports yet.</p>
+    <section class="card comparison" th:unless="${entries.isEmpty()}" aria-labelledby="comparison-title">
+        <h2 id="comparison-title">Average answer score by interview</h2>
+        <p th:if="${scoredEntries.isEmpty()}">Your saved reports have no average score available.</p>
+        <p th:if="${scoredEntries.size() == 1}">Complete another scored interview to compare your results.</p>
+        <ol class="score-chart" th:unless="${scoredEntries.isEmpty()}">
+            <li th:each="entry : ${scoredEntries}">
+                <a th:href="@{/reports/{id}.pdf(id=${entry.id()})}" th:text="${entry.title()}"></a>
+                <time th:datetime="${entry.completed()}" th:text="${entry.completed()}"></time>
+                <div class="score-row">
+                    <span class="score-track" aria-hidden="true"><span th:style="|width: ${entry.score()}%|"></span></span>
+                    <strong th:text="|${entry.score()}/100|"></strong>
+                </div>
+            </li>
+        </ol>
+    </section>
+    <ol th:unless="${entries.isEmpty()}">
+        <li class="card" th:each="entry : ${entries}">
+            <h2 th:text="${entry.title()}"></h2>
+            <time th:datetime="${entry.completed()}" th:text="${entry.completed()}"></time>
+            <a th:href="@{/reports/{id}.pdf(id=${entry.id()})}">Open report</a>
+        </li>
+    </ol>
+</main>
+<script>
+    const formatter = new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"});
+    for (const time of document.querySelectorAll("time")) {
+        time.textContent = formatter.format(new Date(time.dateTime));
+    }
+</script>
+</body>
+</html>

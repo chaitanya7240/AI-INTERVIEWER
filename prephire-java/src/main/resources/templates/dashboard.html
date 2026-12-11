@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice setup | Prephire</title><link rel="stylesheet" href="/static/studio.css"></head>
+<body><header><span class="brand">Prephire</span><a href="/history">Interview history</a><a href="/logout">Sign out</a></header><main><h1>Practice setup</h1><p>Welcome, <span th:text="${name}"></span>.</p><div class="layout"><section class="card"><p role="alert" th:if="${message}" th:text="${message}"></p>
+
+        <form action="/interview" method="POST" enctype="multipart/form-data">
+            <label for="company-select">Company</label>
+            <select name="company" id="company-select" required onchange="updateRoles()">
+                <option value="" disabled selected>Select Company</option>
+                <option th:each="company : ${companies}" th:value="${company}" th:text="${company}"></option>
+            </select>
+
+            <label for="role-select">Role</label>
+            <select name="role" id="role-select" required disabled>
+                <option value="" disabled selected>Select Company First</option>
+            </select>
+
+            <label for="resume">Resume PDF</label>
+            <div class="muted">Choose a PDF with selectable text.</div>
+            <input type="file" id="resume" name="resume_pdf" accept=".pdf" required>
+
+            <fieldset><legend>Difficulty</legend><div class="choices"><label><input type="radio" name="level" value="easy" > Easy</label><label><input type="radio" name="level" value="medium" checked> Medium</label><label><input type="radio" name="level" value="hard" > Hard</label></div></fieldset>
+
+            <button type="submit" class="primary" id="launch-button" disabled>Continue to interview</button>
+        </form></section><aside><h2>Your session</h2><p id="summary" aria-live="polite"></p><p id="file-summary" class="muted"></p></aside></div></main><script>
+        let roleRequest = 0;
+        async function updateRoles() {
+            const company = document.getElementById('company-select').value;
+            const roleSelect = document.getElementById('role-select');
+            const launchButton = document.getElementById('launch-button');
+            const requestId = ++roleRequest;
+            roleSelect.disabled = launchButton.disabled = true;
+            roleSelect.replaceChildren(new Option("Loading roles...", ""));
+            try {
+                const res = await fetch(`/get_roles/${encodeURIComponent(company)}`);
+                if (!res.ok) throw new Error();
+                const roles = await res.json();
+                if (requestId !== roleRequest) return;
+                roleSelect.replaceChildren(...roles.map(role => new Option(role, role)));
+                roleSelect.disabled = launchButton.disabled = !roles.length;
+                updateSummary();
+            } catch {
+                if (requestId === roleRequest) {
+                    roleSelect.replaceChildren(new Option("Could not load roles. Select a company again.", ""));
+                }
+            }
+        }
+        if (document.getElementById('company-select').value) updateRoles();
+    
+function updateSummary() {
+    const form = document.querySelector("form");
+    const values = new FormData(form);
+    document.getElementById("summary").textContent = [values.get("company"), values.get("role"), values.get("level") + " difficulty"].filter(Boolean).join(" · ");
+    document.getElementById("file-summary").textContent = form.resume_pdf.files[0]?.name || "Choose your resume to personalize the questions.";
+}
+document.querySelector("form").addEventListener("change", updateSummary);
+updateSummary();
+</script></body></html>

@@ -1,0 +1,107 @@
+{
+  "Zoho": [
+    "SDE-1",
+    "Web Developer",
+    "QA Engineer",
+    "Mobile Dev",
+    "Technical Support"
+  ],
+  "TCS": [
+    "Ninja",
+    "Digital",
+    "Prime",
+    "Infrastructure",
+    "Data Analyst"
+  ],
+  "Infosys": [
+    "System Engineer",
+    "Specialist Programmer",
+    "Digital Specialist",
+    "Testing",
+    "Cloud Associate"
+  ],
+  "Cognizant": [
+    "GenC",
+    "GenC Elevate",
+    "GenC Pro",
+    "Automation",
+    "Developer"
+  ],
+  "Wipro": [
+    "Elite NTH",
+    "Turbo",
+    "Project Engineer",
+    "Cybersecurity",
+    "Network"
+  ],
+  "Accenture": [
+    "ASE",
+    "AADA",
+    "Security Associate",
+    "Cloud Computing",
+    "Consultant"
+  ],
+  "HCL": [
+    "Software Engineer",
+    "Support",
+    "Network Admin",
+    "Java Developer",
+    "Graduate Trainee"
+  ],
+  "Freshworks": [
+    "Product Engineer",
+    "Full Stack",
+    "QA Specialist",
+    "DevOps",
+    "Customer Success"
+  ],
+  "PayPal": [
+    "SDE-1",
+    "Full Stack",
+    "Data Engineer",
+    "Risk Analyst",
+    "Security"
+  ],
+  "Amazon": [
+    "SDE",
+    "Cloud Support",
+    "AWS Associate",
+    "Data Scientist",
+    "System Ops"
+  ],
+  "IBM": [
+    "Associate Engineer",
+    "Data Scientist",
+    "Backend Dev",
+    "QA",
+    "Cloud Architect"
+  ],
+  "Capgemini": [
+    "Analyst",
+    "Senior Analyst",
+    "Cloud Eng",
+    "SAP Consultant",
+    "AEM"
+  ],
+  "Ford": [
+    "Software Developer",
+    "Security",
+    "IT Analyst",
+    "Data Platform",
+    "IoT"
+  ],
+  "Renault Nissan": [
+    "Graduate Trainee",
+    "IS/IT Engineer",
+    "Embedded C",
+    "Testing",
+    "Data Eng"
+  ],
+  "Caterpillar": [
+    "Associate IT Engineer",
+    "Developer",
+    "Database",
+    "Security Analyst",
+    "System Admin"
+  ]
+}
