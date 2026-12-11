@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview | Prephire</title><link rel="stylesheet" href="/static/studio.css"></head>
+<body><header><span class="brand">Prephire</span><span><span th:text="${company}"></span> · <span th:text="${role}"></span> · <span th:text="${level}"></span></span><span id="total-timer">00:00</span></header><main><div class="layout"><section class="card"><div class="muted" id="progress-label">Ready to begin · <span th:text="${questions.size()}"></span> questions</div>
+<progress id="progress" value="0" th:max="${questions.size()}" aria-label="Answers submitted"></progress>
+<h2 id="q-cat">Interview practice</h2><p id="q-text">Ready for your first question?</p><label for="transcript">Your answer</label>
+            <div>
+                <label class="read-option"><input type="checkbox" id="auto-read" checked> Read questions aloud automatically</label>
+                <button type="button" id="replay-question" onclick="readQuestion()" disabled>Read Question</button>
+                <button type="button" id="voice-answer" onclick="toggleVoice()" disabled>Start Microphone</button>
+            </div>
+            <p id="speech-status" role="status">Type your answer or use voice transcription when available.</p>
+            <textarea id="transcript" rows="6" placeholder="Type your answer here" disabled></textarea>
+            
+<button type="button" class="primary" id="next-btn" onclick="handleFlow()">Start interview</button>
+<p>Stay in this tab during the interview. Leaving pauses your session.</p>
+<dialog id="pause-dialog" aria-labelledby="pause-title">
+    <h2 id="pause-title">Interview paused</h2>
+    <p>Resume when you are ready to continue with your current answer.</p>
+    <button type="button" id="resume-btn">Resume interview</button>
+</dialog></section><aside><h2>Session details</h2><details open><summary>Camera preview</summary>
+<div id="cam-box"><div id="warning-eye" class="warning-msg">Camera focus uncertain</div><video id="webcam" autoplay muted playsinline></video><canvas id="hidden-canvas" hidden></canvas></div>
+<span id="eye-status" class="muted">Camera idle</span></details><hr><p>Speaking pace <strong id="m-wpm">0</strong> WPM</p>
+<p>Camera focus estimate <strong id="m-body">Unavailable</strong></p><p>Answer length score <strong id="m-gram">95%</strong></p></aside></div></main><script src="/static/answer_score.js"></script>
+    <script th:inline="javascript">
+        const questionBank = [[${questions}]];
+        let currentQIndex = -1;
+        let interviewData = {
+            company: [[${company}]], role: [[${role}]], level: [[${level}]],
+            scores: { wpm: 0, grammar: 95, body: null, tech_breakdown: {} }
+        };
+        
+        let recognition, startTime, endTime, cameraStream, trackingTimer;
+        let isInterviewActive = false, isSetupInProgress = false;
+        let recordingStarted, spokenWords = 0, speechTime = 0, spokenAnswer = "";
+        let activePrompt;
+        const speechLocale = "en-IN";
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const replayButton = document.getElementById("replay-question");
+        const voiceButton = document.getElementById("voice-answer");
+        let sampledFrames = 0, focusedFrames = 0;
+        const answerBox = document.getElementById("transcript");
+        const speechStatus = document.getElementById("speech-status");
+        const nextButton = document.getElementById("next-btn");
+        let submitAfterRecording = false;
+        const autoRead = document.getElementById("auto-read");
+        autoRead.addEventListener("change", () => {
+            if (!autoRead.checked) window.speechSynthesis?.cancel();
+        });
+        const pauseDialog = document.getElementById("pause-dialog");
+        let pausedAt = null;
+        function pauseIfHidden() {
+            if (!document.hidden || !isInterviewActive || pausedAt !== null) return;
+            pausedAt = Date.now();
+            window.speechSynthesis?.cancel();
+            submitAfterRecording = false;
+            recognition?.abort();
+            pauseDialog.showModal();
+        }
+        document.addEventListener("visibilitychange", pauseIfHidden);
+        pauseDialog.addEventListener("cancel", event => event.preventDefault());
+        document.getElementById("resume-btn").addEventListener("click", () => {
+            if (document.hidden || pausedAt === null) return;
+            startTime += Date.now() - pausedAt;
+            pausedAt = null;
+            pauseDialog.close();
+            answerBox.focus();
+        });
+
+        function submitCurrentAnswer() {
+            saveResponse();
+            document.getElementById("progress").value = currentQIndex + 1;
+            if (currentQIndex + 1 < questionBank.length) {
+                nextQuestion();
+            } else {
+                document.getElementById("progress-label").textContent = "All questions answered";
+                currentQIndex = questionBank.length;
+                isInterviewActive = false;
+                endTime = Date.now();
+                clearInterval(trackingTimer);
+                cameraStream?.getTracks().forEach(track => track.stop());
+                window.speechSynthesis?.cancel();
+                replayButton.disabled = true;
+                answerBox.value = "";
+                document.getElementById("q-cat").innerText = "Interview complete";
+                document.getElementById("q-text").innerText = "Your answers have been submitted.";
+                speechStatus.innerText = "Interview complete. Your report is ready to generate.";
+            }
+        }
+
+        async function handleFlow() {
+            if (pausedAt !== null) return;
+            if (currentQIndex === -1) {
+                if (isSetupInProgress) return;
+                isSetupInProgress = true;
+                document.getElementById('next-btn').disabled = true;
+                await startSystem();
+            } else if (currentQIndex >= questionBank.length) {
+                await finish();
+            } else {
+                if (recognition) {
+                    submitAfterRecording = true;
+                    nextButton.disabled = true;
+                    if (!voiceButton.disabled) toggleVoice();
+                    return;
+                }
+                if (answerBox.disabled) {
+                    nextQuestion();
+                } else {
+                    submitCurrentAnswer();
+                }
+            }
+        }
+
+        async function startSystem() {
+            document.getElementById('eye-status').innerText = "EYE-TRACKING: UNAVAILABLE";
+            try {
+                cameraStream = await navigator.mediaDevices?.getUserMedia({ video: true });
+            } catch {
+                cameraStream = null;
+            }
+            startTime = Date.now();
+            isInterviewActive = true;
+            nextQuestion();
+            nextButton.disabled = false;
+            nextButton.innerText = "Submit Answer";
+            pauseIfHidden();
+            if (cameraStream) {
+                document.getElementById('webcam').srcObject = cameraStream;
+                startOpenCVTracking();
+            }
+        }
+
+        function toggleVoice() {
+            if (recognition) {
+                voiceButton.disabled = true;
+                speechStatus.innerText = "Finishing transcription...";
+                recognition.stop();
+                return;
+            }
+
+            activePrompt = null;
+            window.speechSynthesis?.cancel();
+            const engine = new Recognition();
+            engine.lang = speechLocale;
+            engine.continuous = true;
+            engine.interimResults = false;
+            let finalText = "";
+            let errorMessage = "";
+            recognition = engine;
+            replayButton.disabled = true;
+            voiceButton.innerText = "Stop Microphone";
+            voiceButton.setAttribute("aria-pressed", "true");
+            speechStatus.innerText = "Starting microphone...";
+            engine.onstart = () => {
+                recordingStarted = Date.now();
+                speechStatus.innerText = "Listening. Select Submit Answer when you finish speaking.";
+            };
+            engine.onresult = (event) => {
+                if (recognition !== engine) return;
+                const chunks = [];
+                for (let index = event.resultIndex; index < event.results.length; index++) {
+                    if (event.results[index].isFinal) chunks.push(event.results[index][0].transcript.trim());
+                }
+                const text = chunks.filter(Boolean).join(" ");
+                if (!text) return;
+                finalText += " " + text;
+                answerBox.value = [answerBox.value.trim(), text].filter(Boolean).join(" ");
+                const minutes = Math.max((speechTime + Date.now() - recordingStarted) / 60000, 1 / 60);
+                document.getElementById("m-wpm").innerText =
+                    Math.round((spokenWords + countWords(spokenAnswer + finalText)) / minutes);
+            };
+            engine.onerror = () => {
+                errorMessage = "The microphone or transcription service is unavailable. You can type your answer.";
+            };
+            engine.onend = () => {
+                if (recognition !== engine) return;
+                recognition = null;
+                if (finalText.trim() && recordingStarted) {
+                    spokenAnswer += finalText;
+                    speechTime += Date.now() - recordingStarted;
+                }
+                recordingStarted = null;
+                voiceButton.disabled = false;
+                voiceButton.innerText = "Start Microphone";
+                voiceButton.setAttribute("aria-pressed", "false");
+                replayButton.disabled = !window.speechSynthesis;
+                speechStatus.innerText = errorMessage || "Review and edit the transcript before submitting.";
+                if (submitAfterRecording) {
+                    submitAfterRecording = false;
+                    nextButton.disabled = false;
+                    if (answerBox.value.trim()) submitCurrentAnswer();
+                    else speechStatus.innerText = "No speech was captured. Try speaking again or type your answer.";
+                }
+            };
+            try {
+                engine.start();
+            } catch {
+                errorMessage = "Could not start the microphone. You can type your answer.";
+                engine.onend();
+            }
+        }
+
+        function countWords(text) {
+            return text.trim() ? text.trim().split(/\s+/).length : 0;
+        }
+
+        function readQuestion() {
+            if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || recognition) return;
+            window.speechSynthesis.cancel();
+            const question = questionBank[currentQIndex].q;
+            const spokenQuestion = question
+                .replace(/C\+\+/g, "C plus plus")
+                .replace(/C#/g, "C sharp")
+                .replace(/\b(SQL|API|HTML|CSS|NLP)\b/g, acronym => acronym.split("").join(" "));
+            activePrompt = new SpeechSynthesisUtterance(spokenQuestion);
+            activePrompt.lang = speechLocale;
+            activePrompt.rate = 0.9;
+            const voices = window.speechSynthesis.getVoices();
+            const voice = voices.find(item => item.lang.toLowerCase() === "en-in")
+                || voices.find(item => /^en[-_]/i.test(item.lang));
+            if (voice) {
+                activePrompt.voice = voice;
+                activePrompt.lang = voice.lang;
+            }
+            window.speechSynthesis.speak(activePrompt);
+        }
+
+        function nextQuestion() {
+            currentQIndex++;
+            if (currentQIndex >= questionBank.length) { finish(); return; }
+
+            document.getElementById("progress-label").textContent = "Question " + (currentQIndex + 1) + " of " + questionBank.length;
+            const question = questionBank[currentQIndex];
+            document.getElementById("q-text").innerText = question.q;
+            document.getElementById("q-cat").innerText = question.cat;
+            answerBox.value = "";
+            spokenAnswer = "";
+            answerBox.disabled = false;
+            nextButton.innerText = "Submit Answer";
+            voiceButton.disabled = !Recognition;
+            replayButton.disabled = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+            speechStatus.innerText = Recognition
+                ? "Type your answer or start the microphone after the question."
+                : "Voice transcription is unavailable. Type your answer below.";
+            if (autoRead.checked) readQuestion();
+        }
+
+        function saveResponse() {
+            const question = questionBank[currentQIndex];
+            const text = answerBox.value.trim().toLowerCase();
+            const scores = interviewData.scores.tech_breakdown;
+            scores[question.cat] ??= [];
+            const result = evaluateAnswer(question, text, interviewData.level);
+            scores[question.cat].push(result.score);
+            answerBox.disabled = voiceButton.disabled = true;
+            nextButton.innerText = currentQIndex === questionBank.length - 1 ? "View Report" : "Next Question";
+            spokenWords += countWords(spokenAnswer);
+            if (text.length < 15) interviewData.scores.grammar = Math.max(30, interviewData.scores.grammar - 8);
+            document.getElementById("m-gram").innerText = interviewData.scores.grammar + "%";
+        }
+
+        function startOpenCVTracking() {
+            const video = document.getElementById('webcam');
+            const canvas = document.getElementById('hidden-canvas');
+            const ctx = canvas.getContext('2d');
+
+            let pendingFrame = false;
+            trackingTimer = setInterval(async () => {
+                if (!isInterviewActive || pausedAt !== null || pendingFrame || video.readyState < 2) return;
+
+                canvas.width = 200;
+                canvas.height = 150;
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = canvas.toDataURL('image/jpeg');
+
+                pendingFrame = true;
+                try {
+                    const res = await fetch('/detect_gaze', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ image: imageData })
+                    });
+                    const result = await res.json();
+                    if (!isInterviewActive || pausedAt !== null || !res.ok) return;
+                    if (result.status === "no_face") {
+                        document.getElementById("eye-status").innerText = "No face detected";
+                        document.getElementById("warning-eye").style.display = "none";
+                        return;
+                    }
+                    sampledFrames++;
+                    if (result.status === "focused") focusedFrames++;
+                    interviewData.scores.body = Math.round(100 * focusedFrames / sampledFrames);
+
+                    if (result.status === "looking_away") {
+                        document.getElementById('warning-eye').style.display = 'block';
+                        document.getElementById('eye-status').innerText = "EYE-TRACKING: FOCUS UNCERTAIN";
+                        document.getElementById('eye-status').style.color = 'var(--danger)';
+                    } else {
+                        document.getElementById('warning-eye').style.display = 'none';
+                        document.getElementById('eye-status').innerText = "EYE-TRACKING: ACTIVE";
+                        document.getElementById('eye-status').style.color = 'var(--success)';
+                    }
+                    document.getElementById('m-body').innerText = Math.round(interviewData.scores.body);
+                } catch {
+                    document.getElementById('eye-status').innerText = "EYE-TRACKING: CONNECTION INTERRUPTED";
+                } finally {
+                    pendingFrame = false;
+                }
+            }, 2000);
+        }
+
+        async function finish() {
+            isInterviewActive = false;
+            endTime ??= Date.now();
+            activePrompt = null;
+            voiceButton.disabled = replayButton.disabled = true;
+            window.speechSynthesis?.cancel();
+            clearInterval(trackingTimer);
+            cameraStream?.getTracks().forEach(track => track.stop());
+            answerBox.disabled = true;
+            nextButton.disabled = true;
+            document.getElementById('q-text').innerText = "Generating your PDF report...";
+            interviewData.scores.wpm = Math.round(spokenWords / Math.max(speechTime / 60000, 1 / 60));
+            try {
+                const res = await fetch('/process_results', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(interviewData)
+                });
+                const result = await res.json();
+                if (!res.ok || !result.pdf_url) throw new Error(result.msg || "Could not generate the report.");
+                window.location.href = result.pdf_url;
+            } catch (error) {
+                document.getElementById('q-text').innerText = error.message;
+                nextButton.innerText = "Retry PDF Report";
+                nextButton.disabled = false;
+            }
+        }
+
+        setInterval(() => {
+            if(startTime) {
+                let s = Math.round(((endTime || pausedAt || Date.now()) - startTime) / 1000);
+                document.getElementById('total-timer').innerText = `Time: ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+            }
+        }, 1000);
+    </script></body></html>

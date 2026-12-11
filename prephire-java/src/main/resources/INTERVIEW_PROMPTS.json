@@ -1,0 +1,71 @@
+{
+  "easy": {
+    "Technical": [
+      "What is {topic} used for?",
+      "How would you explain {topic} to a beginner?",
+      "Can you give a simple example of {topic}?"
+    ],
+    "Contribution": [
+      "What does {topic} do?",
+      "Which part of {topic} did you work on?"
+    ],
+    "Implementation": [
+      "What was your first step when {topic}?",
+      "What were you trying to achieve by {topic}?"
+    ],
+    "Scenario": [
+      "How would you show a beginner how {topic} works?",
+      "What would you check first when getting started with {topic}?"
+    ],
+    "Reflection": [
+      "What did you learn about {topic}?",
+      "What took the most practice when learning about {topic}?"
+    ]
+  },
+  "medium": {
+    "Technical": [
+      "When would you use {topic}? Walk me through an example.",
+      "What problem could you solve with {topic}, and how would you check your result?",
+      "How would you introduce {topic} into a team's workflow?"
+    ],
+    "Contribution": [
+      "How did you test your part of {topic}?",
+      "Walk me through one decision you made while working on {topic}."
+    ],
+    "Implementation": [
+      "How did you check your results after {topic}?",
+      "What steps did you take when {topic}, and why?"
+    ],
+    "Scenario": [
+      "Suppose a task involving {topic} gives an unexpected result. What would you check first?",
+      "How would you test whether {topic} meets a new requirement?"
+    ],
+    "Reflection": [
+      "What would you do differently the next time you work with {topic}, and why?",
+      "What advice would you give a teammate working with {topic}, and why?"
+    ]
+  },
+  "hard": {
+    "Technical": [
+      "When would {topic} be a poor fit? Compare it with an alternative.",
+      "What assumptions would you check before relying on {topic} for a critical task?",
+      "What limitation of {topic} matters most in practice, and how would you handle it?"
+    ],
+    "Contribution": [
+      "If demand for {topic} grew tenfold, what would you change first and how would you test it?",
+      "Which design decision in {topic} would be hardest to reverse, and what trade-off did it involve?"
+    ],
+    "Implementation": [
+      "What alternatives did you consider when {topic}, and how would you compare them?",
+      "How would you investigate an unexpected failure after {topic}?"
+    ],
+    "Scenario": [
+      "Suppose two approaches to {topic} give conflicting results. How would you decide which to trust?",
+      "You have limited time to validate work involving {topic}. Which risks would you test first, and why?"
+    ],
+    "Reflection": [
+      "What evidence would convince you to change your approach to {topic}?",
+      "Which trade-off involving {topic} would you reconsider under a tighter deadline, and why?"
+    ]
+  }
+}

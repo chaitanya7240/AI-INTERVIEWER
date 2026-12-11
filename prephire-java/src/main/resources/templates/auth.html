@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account | Prephire</title><link rel="stylesheet" href="/static/studio.css"></head>
+<body><header><span class="brand">Prephire</span><a href="/">Home</a></header><main class="narrow"><section class="card"><h1>Account</h1>
+<div class="choices"><button type="button" aria-pressed="true" data-mode="login">Sign in</button><button type="button" aria-pressed="false" data-mode="register">Register</button></div>
+<section id="login"><form onsubmit="submitAuth(event, 'login')">
+                <input type="text" name="username" placeholder="Username" required>
+                <input type="password" name="password" placeholder="Password" required>
+                <button class="btn-auth">Login</button>
+            </form></section><section id="register" hidden><form onsubmit="submitAuth(event, 'register')">
+                <input type="text" name="name" placeholder="Full Name" required>
+                <input type="text" name="college" placeholder="College Name" required>
+                <input type="text" name="dept" placeholder="Department" required>
+                <input type="text" name="reg_no" placeholder="Register Number" required>
+                <input type="text" name="username" placeholder="Username" required>
+                <input type="password" name="password" placeholder="Password" required>
+                <button class="btn-auth" >Register</button>
+            </form></section></section></main><script>
+document.querySelectorAll("[data-mode]").forEach(button => button.onclick = () => {
+    for (const tab of document.querySelectorAll("[data-mode]")) {
+        const selected = tab === button;
+        tab.setAttribute("aria-pressed", selected);
+        document.getElementById(tab.dataset.mode).hidden = !selected;
+    }
+    document.querySelector("#" + button.dataset.mode + " input").focus();
+});
+        async function submitAuth(e, action) {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            formData.append('action', action);
+            const button = e.target.querySelector('button');
+            button.disabled = true;
+            try {
+                const res = await fetch('/handle_auth', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (res.ok && data.redirect) window.location.href = data.redirect;
+                else alert(data.msg);
+            } catch {
+                alert("Could not reach the server. Please try again.");
+            } finally {
+                button.disabled = false;
+            }
+        }
+    </script></body></html>
