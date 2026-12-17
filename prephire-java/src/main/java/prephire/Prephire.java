@@ -19,6 +19,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @SpringBootApplication
 @Controller
 public class Prephire {
+    private final Accounts accounts;
+
+    Prephire(Accounts accounts) {
+        this.accounts = accounts;
+    }
+
     public static void main(String[] args) {
         var context = SpringApplication.run(Prephire.class, args);
         var port = context.getEnvironment().getRequiredProperty("local.server.port");
@@ -56,22 +62,26 @@ public class Prephire {
         if("register".equals(form.get("action"))) {
             for(String key:List.of("name","dept","reg_no","college"))
                 if(form.getOrDefault(key,"").isBlank()) return error(400,"Complete all registration fields.");
-            if(!Accounts.register(form)) return error(409,"That username is already registered.");
+            if(!accounts.register(form)) return error(409,"That username is already registered.");
             return ResponseEntity.ok(Map.of("status","success","msg","Registered! Please log in."));
         }
         if(!"login".equals(form.get("action"))) return error(400,"Unknown action.");
-        var profile=Accounts.login(username,password);
+        var profile=accounts.login(username,password);
         if(profile==null) return error(401,"Invalid credentials.");
         var session=request.getSession();
         request.changeSessionId();
         session.setAttribute("user",profile);
         return ResponseEntity.ok(Map.of("status","success","redirect","/dashboard"));
     }
-    @GetMapping("/dashboard") String dashboard(HttpSession session, Model model) {
+    @GetMapping("/dashboard")
+    String dashboard(HttpSession session, Model model, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
         var profile=(Accounts.Profile)session.getAttribute("user");
         if(profile==null) return "redirect:/auth";
+        loadProgress(profile, model);
         model.addAttribute("name",profile.name());
-        model.addAttribute("companies",Questions.COMPANIES.properties().stream().map(Map.Entry::getKey).toList());
+        model.addAttribute("companies", Questions.COMPANIES.properties().stream()
+                .map(Map.Entry::getKey).sorted(String.CASE_INSENSITIVE_ORDER).toList());
         return "dashboard";
     }
     record HistoryEntry(UUID id, java.time.Instant completed, String title, Integer score) {}
@@ -81,7 +91,11 @@ public class Prephire {
         response.setHeader("Cache-Control", "no-store");
         var profile = (Accounts.Profile) session.getAttribute("user");
         if (profile == null) return "redirect:/auth";
+        loadProgress(profile, model);
+        return "history";
+    }
 
+    private void loadProgress(Accounts.Profile profile, Model model) throws IOException {
         var entries = new ArrayList<HistoryEntry>();
         Path folder = Accounts.DATA.resolve("reports").resolve(profile.owner());
         if (Files.isDirectory(folder)) {
@@ -110,10 +124,28 @@ public class Prephire {
         }
         entries.sort(Comparator.comparing(HistoryEntry::completed).reversed()
                 .thenComparing(HistoryEntry::id));
+        var scored = entries.reversed().stream().filter(entry -> entry.score() != null).toList();
         model.addAttribute("entries", entries);
-        model.addAttribute("scoredEntries", entries.reversed().stream()
-                .filter(entry -> entry.score() != null).toList());
-        return "history";
+        model.addAttribute("scoredEntries", scored);
+        model.addAttribute("recent", entries.stream().limit(3).toList());
+        model.addAttribute("trend", scored.subList(Math.max(0, scored.size() - 6), scored.size()));
+        if (!scored.isEmpty()) {
+            var stats = scored.stream().mapToInt(HistoryEntry::score).summaryStatistics();
+            model.addAttribute("average", Math.round(stats.getAverage()));
+            model.addAttribute("best", stats.getMax());
+            model.addAttribute("latest", scored.getLast().score());
+        }
+        if (scored.size() >= 2) {
+            int previous = scored.get(scored.size() - 2).score();
+            int change = scored.getLast().score() - previous;
+            model.addAttribute("previous", previous);
+            model.addAttribute("change", change > 0 ? "+" + change : String.valueOf(change));
+            if (previous != 0) {
+                double percent = 100.0 * change / previous;
+                model.addAttribute("relativeChange", String.format(Locale.ROOT,
+                        change > 0 ? "+%.1f%%" : "%.1f%%", percent));
+            }
+        }
     }
 
     @GetMapping("/get_roles/{company}") @ResponseBody
@@ -122,6 +154,106 @@ public class Prephire {
         Questions.COMPANIES.path(company).forEach(n -> roles.add(n.asText()));
         return roles;
     }
+    private static String resumeText(MultipartFile file) {
+        if (file == null || file.isEmpty()) return "";
+        try (var pdf = Loader.loadPDF(file.getBytes())) {
+            if (pdf.isEncrypted()) return "";
+            return new PDFTextStripper().getText(pdf).strip();
+        } catch (IOException | IllegalArgumentException unreadable) {
+            return "";
+        }
+    }
+
+    private static String pdfProblem(String text) {
+        if (text.isBlank() || text.codePoints().noneMatch(Character::isLetter))
+            return "Upload an unlocked résumé PDF with selectable text. Scanned images need text recognition first.";
+        return "";
+    }
+
+    private static final int MAX_DRAFT = 60000;
+
+    @RequestMapping(path = "/resume-compare", method = {RequestMethod.GET, RequestMethod.POST})
+    String comparisonPage(@RequestParam(value = "resume_pdf", required = false) MultipartFile file,
+                          @RequestParam(defaultValue = "") String description,
+                          @RequestParam(defaultValue = "") String company,
+                          @RequestParam(defaultValue = "") String role,
+                          Model model, HttpSession session, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (session.getAttribute("user") == null) return "redirect:/auth";
+        String text = resumeText(file);
+        if (file != null && !file.isEmpty()) {
+            String problem = draftProblem(text);
+            if (!problem.isEmpty()) {
+                model.addAttribute("problem", problem);
+                text = "";
+            }
+        }
+        if (description.isBlank() && roles(company).contains(role)) {
+            description = "Practice skills\n\n" + String.join(", ", ResumeCheck.roleSkills(role));
+        }
+        if (description.length() > 12000) {
+            model.addAttribute("problem", "Paste up to 12,000 characters of job requirements.");
+            description = "";
+        }
+        model.addAttribute("description", description);
+        model.addAttribute("resume", text);
+        return "resume-compare";
+    }
+
+    private static String draftProblem(String text) {
+        if (text.length() > MAX_DRAFT) return "Paste up to 60,000 characters of resume text.";
+        return pdfProblem(text);
+    }
+
+    @PostMapping("/resume-compare/pdf") @ResponseBody
+    ResponseEntity<?> importResume(@RequestParam(value = "resume_pdf", required = false) MultipartFile file,
+                                   HttpSession session, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (session.getAttribute("user") == null) return error(401, "Sign in again to import a resume.");
+        String text = resumeText(file);
+        String problem = draftProblem(text);
+        if (!problem.isEmpty()) return error(400, problem);
+        return ResponseEntity.ok(Map.of("text", text));
+    }
+
+    @PostMapping("/resume-compare/check") @ResponseBody
+    ResponseEntity<?> compareDraft(@RequestParam(defaultValue = "") String resume,
+                                   @RequestParam(defaultValue = "") String description,
+                                   HttpSession session, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (session.getAttribute("user") == null) return error(401, "Sign in again to check your resume.");
+        if (resume.isBlank() || resume.length() > MAX_DRAFT || resume.codePoints().noneMatch(Character::isLetter))
+            return error(400, "Enter readable resume text up to 60,000 characters.");
+        if (description.length() > 12000) return error(400, "Use up to 12,000 characters from the job description.");
+        try {
+            return ResponseEntity.ok(ResumeCheck.compare(resume, description));
+        } catch (IllegalArgumentException invalidDescription) {
+            return error(400, invalidDescription.getMessage());
+        }
+    }
+
+    @PostMapping("/resume-check") @ResponseBody
+    ResponseEntity<?> checkResume(@RequestParam(value = "resume_pdf", required = false) MultipartFile file,
+                                 @RequestParam(defaultValue = "") String company,
+                                 @RequestParam(defaultValue = "") String role,
+                                 @RequestParam(defaultValue = "") String description,
+                                 HttpSession session, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (session.getAttribute("user") == null) return error(401, "Sign in again to check your résumé.");
+        if ((!company.isBlank() || !role.isBlank()) && !roles(company).contains(role)) {
+            return error(400, "Choose a valid company and role.");
+        }
+        if (description.length() > 12000) return error(400, "Use up to 12,000 characters from the job description.");
+        String text = resumeText(file);
+        String problem = pdfProblem(text);
+        if (!problem.isEmpty()) return error(400, problem);
+        try {
+            return ResponseEntity.ok(ResumeCheck.assess(text, role, description));
+        } catch (IllegalArgumentException invalidDescription) {
+            return error(400, invalidDescription.getMessage());
+        }
+    }
+
     @PostMapping("/interview")
     String interview(@RequestParam String company,@RequestParam String role,@RequestParam String level,
             @RequestParam(value="resume_pdf",required=false) MultipartFile file,HttpSession session,Model model,RedirectAttributes flash) {
@@ -130,13 +262,8 @@ public class Prephire {
             flash.addFlashAttribute("message","Choose a valid company, role, and difficulty.");
             return "redirect:/dashboard";
         }
-        String text="";
-        if(file!=null&&!file.isEmpty()) {
-            try(var pdf=Loader.loadPDF(file.getBytes())) {
-                if(!pdf.isEncrypted()) text=new PDFTextStripper().getText(pdf);
-            } catch(IOException unreadable) { text=""; }
-        }
-        var questions=new Questions(level).generate(text);
+        String text = resumeText(file);
+        var questions=new Questions(level).generate(text, company, role);
         if(questions.isEmpty()) {
             flash.addFlashAttribute("message","Upload a PDF with selectable text listing your skills or projects.");
             return "redirect:/dashboard";
@@ -145,6 +272,7 @@ public class Prephire {
         model.addAttribute("role",role);
         model.addAttribute("level",level);
         model.addAttribute("questions",questions);
+        model.addAttribute("attemptId", UUID.randomUUID().toString());
         return "interview";
     }
 
@@ -170,18 +298,33 @@ public class Prephire {
         if(profile==null) return error(401,"Please log in again.");
         if(!roles(data.path("company").asText()).contains(data.path("role").asText())
                 ||!Reports.valid(data)) return error(400,"Invalid interview results.");
-        byte[] bytes=Reports.create(profile,data);
-        Path folder=Accounts.DATA.resolve("reports").resolve(profile.owner());
+        UUID attempt;
+        try {
+            attempt = data.has("attemptId") ? UUID.fromString(data.get("attemptId").asText()) : UUID.randomUUID();
+        } catch (IllegalArgumentException invalidId) {
+            return error(400, "Invalid interview ID.");
+        }
+        Path folder = Accounts.DATA.resolve("reports").resolve(profile.owner());
         Files.createDirectories(folder);
-        String id=UUID.randomUUID()+".pdf";
-        Path pending = Files.createTempFile(folder, "report-", ".tmp");
+        Path report = folder.resolve(attempt + ".pdf");
+        if (!Files.isRegularFile(report)) saveReport(profile, data, report);
+        return ResponseEntity.ok(Map.of("status", "success", "pdf_url", "/reports/" + report.getFileName()));
+    }
+
+    private void saveReport(Accounts.Profile profile, JsonNode data, Path report) throws IOException {
+        byte[] bytes = Reports.create(profile, data);
+        Path pending = Files.createTempFile(report.getParent(), "report-", ".tmp");
         try {
             Files.write(pending, bytes);
-            Files.move(pending, folder.resolve(id));
+            try {
+                Files.move(pending, report);
+            } catch (FileAlreadyExistsException concurrentRetry) {
+                // A retry may finish after the original request has saved the same attempt.
+                if (!Files.isRegularFile(report)) throw concurrentRetry;
+            }
         } finally {
             Files.deleteIfExists(pending);
         }
-        return ResponseEntity.ok(Map.of("status","success","pdf_url","/reports/"+id));
     }
     @GetMapping("/reports/{id}.pdf") @ResponseBody
     ResponseEntity<byte[]> download(@PathVariable UUID id,HttpSession session) throws IOException {

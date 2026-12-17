@@ -1,5 +1,9 @@
 {
   "easy": {
+    "Role practice": [
+      "What would you do first, and how would you check that it worked?",
+      "Describe one step you would take and a simple way to test it."
+    ],
     "Technical": [
       "What is {topic} used for?",
       "How would you explain {topic} to a beginner?",
@@ -23,6 +27,10 @@
     ]
   },
   "medium": {
+    "Role practice": [
+      "Walk me through your approach, why you chose it and how you would test it.",
+      "Which part would you tackle first, why, and what evidence would show it worked?"
+    ],
     "Technical": [
       "When would you use {topic}? Walk me through an example.",
       "What problem could you solve with {topic}, and how would you check your result?",
@@ -46,6 +54,10 @@
     ]
   },
   "hard": {
+    "Role practice": [
+      "Compare two approaches. Which risk matters most, and how would you test for it?",
+      "What trade-off would you make under a tight deadline, and how would you validate the result?"
+    ],
     "Technical": [
       "When would {topic} be a poor fit? Compare it with an alternative.",
       "What assumptions would you check before relying on {topic} for a critical task?",

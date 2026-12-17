@@ -13,10 +13,16 @@
             <textarea id="transcript" rows="6" placeholder="Type your answer here" disabled></textarea>
             
 <button type="button" class="primary" id="next-btn" onclick="handleFlow()">Start interview</button>
-<p>Stay in this tab during the interview. Leaving pauses your session.</p>
+<p id="tab-guidance" class="muted">Leaving this tab pauses the interview. Your report records how often the tab was hidden.</p>
+<div id="result-links" hidden>
+    <a id="view-report" class="button primary">View report</a>
+    <a href="/history" class="button">Compare interviews</a>
+    <a href="/dashboard" class="button">Dashboard</a>
+</div>
 <dialog id="pause-dialog" aria-labelledby="pause-title">
     <h2 id="pause-title">Interview paused</h2>
-    <p>Resume when you are ready to continue with your current answer.</p>
+    <p id="pause-count"></p>
+    <p>Stay in this tab while you answer. Your current answer is saved on this page.</p>
     <button type="button" id="resume-btn">Resume interview</button>
 </dialog></section><aside><h2>Session details</h2><details open><summary>Camera preview</summary>
 <div id="cam-box"><div id="warning-eye" class="warning-msg">Camera focus uncertain</div><video id="webcam" autoplay muted playsinline></video><canvas id="hidden-canvas" hidden></canvas></div>
@@ -26,6 +32,8 @@
         const questionBank = [[${questions}]];
         let currentQIndex = -1;
         let interviewData = {
+            attemptId: [[${attemptId}]],
+            tabPauses: 0,
             company: [[${company}]], role: [[${role}]], level: [[${level}]],
             scores: { wpm: 0, grammar: 95, body: null, tech_breakdown: {} }
         };
@@ -52,8 +60,11 @@
         function pauseIfHidden() {
             if (!document.hidden || !isInterviewActive || pausedAt !== null) return;
             pausedAt = Date.now();
+            interviewData.tabPauses++;
+            document.getElementById("pause-count").textContent = "Tab pauses so far: " + interviewData.tabPauses;
             window.speechSynthesis?.cancel();
             submitAfterRecording = false;
+            nextButton.disabled = false;
             recognition?.abort();
             pauseDialog.showModal();
         }
@@ -68,6 +79,7 @@
         });
 
         function submitCurrentAnswer() {
+            if (!isInterviewActive || pausedAt !== null) return;
             saveResponse();
             document.getElementById("progress").value = currentQIndex + 1;
             if (currentQIndex + 1 < questionBank.length) {
@@ -75,21 +87,15 @@
             } else {
                 document.getElementById("progress-label").textContent = "All questions answered";
                 currentQIndex = questionBank.length;
-                isInterviewActive = false;
-                endTime = Date.now();
-                clearInterval(trackingTimer);
-                cameraStream?.getTracks().forEach(track => track.stop());
-                window.speechSynthesis?.cancel();
-                replayButton.disabled = true;
                 answerBox.value = "";
                 document.getElementById("q-cat").innerText = "Interview complete";
-                document.getElementById("q-text").innerText = "Your answers have been submitted.";
-                speechStatus.innerText = "Interview complete. Your report is ready to generate.";
+                document.getElementById("tab-guidance").hidden = true;
+                finish();
             }
         }
 
         async function handleFlow() {
-            if (pausedAt !== null) return;
+            if (pausedAt !== null || nextButton.disabled) return;
             if (currentQIndex === -1) {
                 if (isSetupInProgress) return;
                 isSetupInProgress = true;
@@ -104,11 +110,7 @@
                     if (!voiceButton.disabled) toggleVoice();
                     return;
                 }
-                if (answerBox.disabled) {
-                    nextQuestion();
-                } else {
-                    submitCurrentAnswer();
-                }
+                submitCurrentAnswer();
             }
         }
 
@@ -250,11 +252,13 @@
             const question = questionBank[currentQIndex];
             const text = answerBox.value.trim().toLowerCase();
             const scores = interviewData.scores.tech_breakdown;
-            scores[question.cat] ??= [];
             const result = evaluateAnswer(question, text, interviewData.level);
-            scores[question.cat].push(result.score);
+            if (question.cat === "Role practice" && result.nextStep) {
+                interviewData.roleTip = result.nextStep;
+            }
+            scores[result.category] ??= [];
+            scores[result.category].push(result.score);
             answerBox.disabled = voiceButton.disabled = true;
-            nextButton.innerText = currentQIndex === questionBank.length - 1 ? "View Report" : "Next Question";
             spokenWords += countWords(spokenAnswer);
             if (text.length < 15) interviewData.scores.grammar = Math.max(30, interviewData.scores.grammar - 8);
             document.getElementById("m-gram").innerText = interviewData.scores.grammar + "%";
@@ -320,7 +324,9 @@
             cameraStream?.getTracks().forEach(track => track.stop());
             answerBox.disabled = true;
             nextButton.disabled = true;
-            document.getElementById('q-text').innerText = "Generating your PDF report...";
+            nextButton.innerText = "Saving…";
+            document.getElementById('q-text').innerText = "Saving your interview…";
+            speechStatus.innerText = "Keep this page open until your report is saved.";
             interviewData.scores.wpm = Math.round(spokenWords / Math.max(speechTime / 60000, 1 / 60));
             try {
                 const res = await fetch('/process_results', {
@@ -330,10 +336,15 @@
                 });
                 const result = await res.json();
                 if (!res.ok || !result.pdf_url) throw new Error(result.msg || "Could not generate the report.");
-                window.location.href = result.pdf_url;
+                document.getElementById("view-report").href = result.pdf_url;
+                document.getElementById("result-links").hidden = false;
+                nextButton.hidden = true;
+                document.getElementById("q-text").innerText = "Your report is saved in Interview history.";
+                speechStatus.innerText = "";
             } catch (error) {
-                document.getElementById('q-text').innerText = error.message;
-                nextButton.innerText = "Retry PDF Report";
+                document.getElementById('q-text').innerText = "Could not confirm that your report was saved.";
+                speechStatus.innerText = error.message;
+                nextButton.innerText = "Retry saving";
                 nextButton.disabled = false;
             }
         }

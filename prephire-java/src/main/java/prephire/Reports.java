@@ -32,11 +32,15 @@ final class Reports {
         JsonNode scores = data.path("scores");
         JsonNode modules = scores.path("tech_breakdown");
         JsonNode code = data.get("coding_snippet");
+        if (data.has("roleTip") && (!data.get("roleTip").isTextual()
+                || data.get("roleTip").asText().length() > 160)) return false;
+        if (data.has("tabPauses") && (!data.get("tabPauses").isIntegralNumber()
+                || !score(data.get("tabPauses"), Integer.MAX_VALUE))) return false;
         if (code != null && (!code.isTextual() || code.textValue().length() > 10000)) return false;
         if (!score(scores.get("grammar"), 100) || !score(scores.get("wpm"), 10000)
                 || !scores.has("body")
                 || !(scores.get("body").isNull() || score(scores.get("body"), 100))
-                || !modules.isObject() || modules.size() > 30) return false;
+                || !modules.isObject() || modules.size() > 96) return false;
         for (var entry : modules.properties()) {
             if (entry.getKey().length() > 40 || !entry.getValue().isArray()) return false;
             for (var value : entry.getValue()) {
@@ -191,8 +195,14 @@ final class Reports {
                     layout.paragraph(String.format(Locale.ROOT,"%d answers   |   Average rubric score %s/100",answers,average),true);
                     layout.paragraph("Scores show which points the practice rubric detected in each answer.",false);
                     for (var entry : averages.entrySet()) layout.bar(entry.getKey(),entry.getValue());
+                    if (!data.path("roleTip").asText().isBlank()) {
+                        layout.paragraph("Role practice tip: " + data.get("roleTip").asText() + ".", false);
+                    }
                 }
                 layout.heading("Session details");
+                if (data.has("tabPauses")) {
+                    layout.paragraph("Tab pauses: " + data.get("tabPauses").asInt(), false);
+                }
                 layout.paragraph("Answer length score: " + scores.get("grammar").asInt() + "%",false);
                 layout.paragraph("Speaking pace: " + (scores.get("wpm").asDouble()==0 ? "No measured speech" : scores.get("wpm").asInt()+" words per minute"),false);
                 layout.paragraph("Camera estimate: " + (scores.get("body").isNull() ? "Unavailable" :

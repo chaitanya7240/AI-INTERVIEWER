@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<body>
+<header th:fragment="navigation(active)" class="workspace-nav">
+    <a class="brand" href="/dashboard">PrepHire</a>
+    <nav aria-label="Main">
+        <a href="/dashboard" th:attr="aria-current=${active == 'dashboard' ? 'page' : null}">Dashboard</a>
+        <a href="/resume-compare" th:attr="aria-current=${active == 'compare' ? 'page' : null}">Resume match</a>
+        <a href="/history" th:attr="aria-current=${active == 'history' ? 'page' : null}">Interview history</a>
+        <a href="/logout">Sign out</a>
+    </nav>
+</header>
+
+<dl th:fragment="stats" class="stats" aria-label="Interview statistics">
+    <div><dt>Interviews</dt><dd th:text="${entries.size()}"></dd></div>
+    <div><dt>Average score</dt><dd th:text="${average == null ? '—' : average + '/100'}"></dd></div>
+    <div><dt>Best score</dt><dd th:text="${best == null ? '—' : best + '/100'}"></dd></div>
+    <div><dt>Latest score</dt><dd th:text="${latest == null ? '—' : latest + '/100'}"></dd></div>
+</dl>
+
+<section th:fragment="chart(attempts)" class="card chart">
+    <h2>Score trend</h2>
+    <div th:if="${attempts.isEmpty()}" class="empty-trend">
+        <p>Your first scored interview will appear here.</p>
+        <p class="muted">Complete two scored interviews to compare your results.</p>
+    </div>
+    <p th:if="${attempts.size() == 1}" class="muted">Complete one more scored interview to see your progress.</p>
+    <p th:if="${previous != null}" class="comparison">
+        <strong th:classappend="${latest < previous ? 'lower' : ''}" th:text="|${change} pts|"></strong>
+        <span th:if="${relativeChange != null}" th:text="|(${relativeChange})|"></span>
+        <span th:text="|from ${previous} to ${latest} out of 100|"></span>
+    </p>
+    <div class="plot" th:unless="${attempts.isEmpty()}">
+        <div class="scale" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
+        <div class="plot-scroll">
+            <ol class="bars" aria-label="Average answer scores, oldest to newest">
+                <li th:each="entry : ${attempts}">
+                    <a th:href="@{/reports/{id}.pdf(id=${entry.id()})}" th:title="${entry.title()}">
+                        <span class="bar-column">
+                            <span th:class="${entry.id() == scoredEntries.getLast().id() ? 'bar latest' : 'bar'}"
+                                  th:style="|height: ${entry.score()}%|">
+                                <strong th:text="${entry.score()}"></strong>
+                            </span>
+                        </span>
+                        <span class="bar-company" th:text="${#strings.contains(entry.title(), ' / ') ? #strings.substringBefore(entry.title(), ' / ') : 'Practice'}"></span>
+                        <time class="short-date" th:datetime="${entry.completed()}" th:text="${entry.completed()}"></time>
+                    </a>
+                </li>
+            </ol>
+        </div>
+    </div>
+    <p class="muted chart-caption" th:unless="${attempts.isEmpty()}">
+        <span th:text="${attempts.size() < scoredEntries.size() ? 'Last 6 scored interviews' : 'Scored interviews'}"></span>
+        · Oldest to newest
+    </p>
+</section>
+
+<section th:fragment="reports(items, preview)" class="card reports">
+    <div class="section-heading">
+        <h2 th:text="${preview ? 'Recent interviews' : 'All reports'}"></h2>
+        <a th:if="${preview}" href="/history">View all</a>
+    </div>
+    <p th:if="${items.isEmpty()}" class="muted">Your reports will be saved here after the last answer.</p>
+    <ol class="report-list">
+        <li th:each="entry : ${items}">
+            <a th:href="@{/reports/{id}.pdf(id=${entry.id()})}">
+                <span>
+                    <b th:text="${entry.title()}"></b>
+                    <time class="muted" th:datetime="${entry.completed()}" th:text="${entry.completed()}"></time>
+                </span>
+                <span class="report-score">
+                    <strong th:text="${entry.score() == null ? 'Unscored' : entry.score() + '/100'}"></strong>
+                    <span>Open PDF</span>
+                </span>
+            </a>
+        </li>
+    </ol>
+</section>
+</body>
+</html>
