@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resume match | PrepHire</title>
+    <link rel="stylesheet" href="/static/studio.css">
+    <link rel="stylesheet" href="/static/resume-compare.css">
+    <script defer src="/static/resume-compare.js"></script>
+</head>
+<body class="workspace compare">
+<header th:replace="~{progress :: navigation('compare')}"></header>
+<main>
+    <div class="section-heading">
+        <div>
+            <h1>Resume match</h1>
+            <p>Paste a job description and edit your resume to see how the match changes.</p>
+        </div>
+        <div class="file-actions">
+            <button id="example">Try an example</button>
+            <input id="import-file" type="file" accept=".pdf,application/pdf" hidden>
+            <button id="upload" class="primary" title="Choose a PDF with selectable text, up to 10 MB">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg>
+                Upload PDF
+            </button>
+        </div>
+    </div>
+    <p id="notice" role="status" th:text="${problem}"></p>
+    <div id="score-bar" hidden>
+        <div class="estimate">
+            <strong id="score" aria-live="polite"></strong>
+            <div>
+                <b>Estimated ATS score</b>
+                <p id="breakdown"></p>
+            </div>
+        </div>
+        <span id="match-count"></span>
+        <button id="review">Review changes <span aria-hidden="true">→</span></button>
+    </div>
+    <div class="switcher">
+        <div role="tablist" aria-label="Comparison views">
+            <button role="tab" id="both" aria-controls="view" aria-selected="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+                Side by Side
+            </button>
+            <button role="tab" id="job" aria-controls="view" aria-selected="false" tabindex="-1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8zm0 0v5h5M9 12h6m-6 4h6"/></svg>
+                Job Description
+            </button>
+            <button role="tab" id="resume" aria-controls="view" aria-selected="false" tabindex="-1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6 18.5a6.5 6.5 0 0 1 12 0"/></svg>
+                Resume
+            </button>
+            <button role="tab" id="changes" aria-controls="view" aria-selected="false" tabindex="-1">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 18 12-12 3 3L6 21zm8-8 3 3M6 3v5M3.5 5.5h5M18 14v5m-2.5-2.5h5M20 2v3m-1.5-1.5h3"/></svg>
+                Changes
+            </button>
+        </div>
+        <div class="legend"><span>Matched</span><span>Missing</span></div>
+    </div>
+    <p id="feedback" role="status"></p>
+    <div id="view" role="tabpanel" aria-labelledby="both">
+        <section id="job-panel">
+            <div class="editor-heading">
+                <label for="job-text">Job description</label>
+                <span class="word-count" id="job-count"></span>
+            </div>
+            <div class="paper">
+                <div class="highlight-layer" aria-hidden="true"></div>
+                <textarea id="job-text" maxlength="12000" spellcheck="false" autocomplete="off"
+                          placeholder="Paste the job description here, including the responsibilities and required skills."
+                          th:text="${description}"></textarea>
+            </div>
+        </section>
+        <section id="resume-panel">
+            <div class="editor-heading">
+                <label for="resume-text">Your resume</label>
+                <div class="tools" role="group" aria-label="Resume text controls">
+                    <button id="wrap" aria-pressed="true" title="Wrap long lines">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h14a3 3 0 0 1 0 6h-5m2-2-2 2 2 2M3 18h4"/></svg>Wrap
+                    </button>
+                    <button id="smaller" aria-label="Decrease font size" title="Decrease font size">A−</button>
+                    <button id="larger" aria-label="Increase font size" title="Increase font size">A+</button>
+                    <button id="tighter" aria-label="Decrease line spacing" title="Decrease line spacing">T↕−</button>
+                    <button id="looser" aria-label="Increase line spacing" title="Increase line spacing">T↕+</button>
+                    <button id="copy" aria-label="Copy resume text" title="Copy resume text">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="12" height="14" rx="2"/><path d="M8 7V3h12v14h-4"/></svg>
+                    </button>
+                    <button id="edit" aria-label="Edit resume" title="Edit resume">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 13-13 4 4L8 20l-5 1zM14 6l4 4"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="paper">
+                <div class="highlight-layer" aria-hidden="true"></div>
+                <textarea id="resume-text" maxlength="60000" spellcheck="false" autocomplete="off"
+                          placeholder="Paste your resume here or use Upload PDF to import its text."
+                          th:text="${resume}"></textarea>
+            </div>
+            <div class="editor-foot">
+                <span id="resume-count" class="word-count"></span>
+                <span id="copy-status" role="status"></span>
+            </div>
+        </section>
+        <section id="changes-panel" hidden>
+            <p id="empty-changes">Add your resume to see suggestions. Include a job description to compare skills.</p>
+            <div id="recommendations" hidden>
+                <div id="skill-review">
+                    <h2 id="missing-title">Skills missing from your resume</h2>
+                    <ul id="missing" class="terms"></ul>
+                    <p id="missing-note"></p>
+                    <h2>Matched skills</h2>
+                    <ul id="matched" class="terms"></ul>
+                    <p id="no-matched-skills">None of the recognized skills appear in your resume yet.</p>
+                </div>
+                <div>
+                    <h2>Suggested changes</h2>
+                    <ul id="suggestions"></ul>
+                    <details>
+                        <summary id="checks-title"></summary>
+                        <ul id="checks"></ul>
+                    </details>
+                    <button id="revise">Edit resume <span aria-hidden="true">→</span></button>
+                </div>
+            </div>
+        </section>
+    </div>
+    <p class="privacy">Edits stay on this page. Copy your text before leaving. Your original PDF stays unchanged.</p>
+</main>
+</body>
+</html>

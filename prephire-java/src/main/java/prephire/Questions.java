@@ -15,7 +15,7 @@ final class Questions {
     static final JsonNode COMPANIES = resource("COMPANY_ROLES");
     private static final JsonNode PROMPTS = resource("INTERVIEW_PROMPTS");
     private static final JsonNode ACTIONS = resource("ACTION_FORMS");
-    private static final JsonNode SKILLS = resource("SKILLS");
+    static final JsonNode SKILLS = resource("SKILLS");
     private static final Pattern PROJECT = Pattern.compile("(?i)(?:(?:academic|personal|technical|major|selected|key) )?projects?(?:\\s*\\d+)?\\s*(?:[:–-]\\s*(.+))?");
     record Question(String cat, String q, List<String> k) {}
     private final List<Question> questions = new ArrayList<>();
@@ -39,15 +39,28 @@ final class Questions {
         return found;
     }
     private record DeclaredSkill(String name, String category) {}
+    static String skillKey(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return switch (lower) {
+            case "cyber security", "cyber-security" -> "cybersecurity";
+            case "computer networks", "computer networking", "network" -> "networking";
+            case "data analytics" -> "data analysis";
+            case "springboot" -> "spring boot";
+            case "react.js", "reactjs" -> "react";
+            case "nodejs" -> "node.js";
+            default -> lower;
+        };
+    }
+
     private static void flush(StringBuilder buffer, Map<String,DeclaredSkill> skills, String category) {
         for (String part : buffer.toString().split("[,;|•]")) {
             String item = part.replaceAll("^[ .-]+|[ .-]+$", "");
             if (!item.isBlank() && item.length() <= 100)
-                skills.putIfAbsent(item.toLowerCase(Locale.ROOT), new DeclaredSkill(item,category));
+                skills.putIfAbsent(skillKey(item), new DeclaredSkill(item,category));
         }
         buffer.setLength(0);
     }
-    List<Question> generate(String resume) {
+    List<Question> generate(String resume, String company, String role) {
         var skills = new LinkedHashMap<String,DeclaredSkill>();
         var projects = new LinkedHashSet<String>();
         var actions = new LinkedHashSet<String>();
@@ -91,8 +104,7 @@ final class Questions {
         }
         flush(buffer,skills,category);
         for (String skill : skillsIn(resume)) {
-            if (!skills.containsKey(skill.toLowerCase(Locale.ROOT)))
-                skills.put(skill.toLowerCase(Locale.ROOT),new DeclaredSkill(skill,""));
+            skills.putIfAbsent(skillKey(skill), new DeclaredSkill(skill, ""));
         }
         skills.values().forEach(skill -> {
             String topic=skill.name().equalsIgnoreCase("applications")&&!skill.category().isBlank()
@@ -111,7 +123,16 @@ final class Questions {
             ask("Scenario",topics.getFirst(),List.of("test","check","result"));
             ask("Reflection",topics.getLast(),List.of("learned","changed","improve"));
         }
+        if (questions.isEmpty()) return List.of();
+        var focus = RolePractice.forRole(role);
+        if (!skills.containsKey(skillKey(focus.skill()))) {
+            ask("Technical", focus.skill(), List.of(focus.skill(), "example", "result"));
+        }
         Collections.shuffle(questions);
+        String task = focus.scenario(company, role);
+        int questionIndex = new Random().nextInt(prompts.required("Role practice").size());
+        String prompt = prompts.required("Role practice").get(questionIndex).asText();
+        questions.addFirst(new Question("Role practice", task + " " + prompt, List.of(focus.skill())));
         return questions;
     }
 }
