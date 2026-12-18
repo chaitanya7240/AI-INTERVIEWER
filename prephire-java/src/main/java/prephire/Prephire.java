@@ -21,12 +21,22 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class Prephire {
     private final Accounts accounts;
 
-    Prephire(Accounts accounts) {
+    interface ReportDatabase {
+        List<HistoryEntry> history(String owner);
+        Optional<byte[]> find(String owner, UUID attempt);
+        void save(String owner, HistoryEntry entry, byte[] pdf);
+    }
+
+    private final Optional<ReportDatabase> reportDatabase;
+
+    Prephire(Accounts accounts, Optional<ReportDatabase> reportDatabase) {
         this.accounts = accounts;
+        this.reportDatabase = reportDatabase;
     }
 
     public static void main(String[] args) {
         var context = SpringApplication.run(Prephire.class, args);
+        if (!context.getEnvironment().getProperty("prephire.open-browser", Boolean.class, true)) return;
         var port = context.getEnvironment().getRequiredProperty("local.server.port");
         String url = "http://127.0.0.1:" + port + context.getEnvironment()
                 .getProperty("server.servlet.context-path", "") + "/";
@@ -46,7 +56,13 @@ public class Prephire {
     }
 
     @GetMapping("/") String landing() { return "landing"; }
-    @GetMapping("/auth") String auth() { return "auth"; }
+    @GetMapping("/health") @ResponseBody
+    Map<String,String> health() { return Map.of("status","ok","app","PrepHire"); }
+    @GetMapping("/auth")
+    String auth(Model model, @org.springframework.beans.factory.annotation.Value("${prephire.temporary:false}") boolean temporary) {
+        model.addAttribute("temporary", temporary);
+        return "auth";
+    }
     @GetMapping("/logout") String logout(HttpSession session) {
         session.invalidate();
         return "redirect:/";
@@ -86,6 +102,31 @@ public class Prephire {
     }
     record HistoryEntry(UUID id, java.time.Instant completed, String title, Integer score) {}
 
+    @GetMapping("/practice")
+    String practice(HttpSession session, Model model, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
+        var profile = (Accounts.Profile) session.getAttribute("user");
+        if (profile == null) return "redirect:/auth";
+        var history = loadProgress(profile, model);
+        model.addAttribute("practiceKey", UUID.nameUUIDFromBytes(
+                ("practice:" + profile.owner()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        String topics = "{}";
+        for (var entry : history) {
+            if (entry.score() == null) continue;
+            var bytes = reportBytes(profile, entry.id());
+            if (bytes == null) continue;
+            try (var pdf = Loader.loadPDF(bytes)) {
+                var saved = pdf.getDocumentInformation().getCustomMetadataValue("PrepHireTopics");
+                if (saved != null) topics = saved;
+            } catch (IOException unreadable) {
+                // A basic plan is still available for older or damaged reports.
+            }
+            break;
+        }
+        model.addAttribute("topics", topics);
+        return "practice";
+    }
+
     @GetMapping("/history")
     String history(HttpSession session, Model model, HttpServletResponse response) throws IOException {
         response.setHeader("Cache-Control", "no-store");
@@ -95,8 +136,10 @@ public class Prephire {
         return "history";
     }
 
-    private void loadProgress(Accounts.Profile profile, Model model) throws IOException {
-        var entries = new ArrayList<HistoryEntry>();
+    private List<HistoryEntry> loadProgress(Accounts.Profile profile, Model model) throws IOException {
+        var entries = new ArrayList<>(reportDatabase.map(db -> db.history(profile.owner())).orElseGet(List::of));
+        var stored = new HashSet<UUID>();
+        entries.forEach(entry -> stored.add(entry.id()));
         Path folder = Accounts.DATA.resolve("reports").resolve(profile.owner());
         if (Files.isDirectory(folder)) {
             try (var reports = Files.newDirectoryStream(folder, "*.pdf")) {
@@ -108,7 +151,7 @@ public class Prephire {
                     } catch (IllegalArgumentException invalidName) {
                         continue;
                     }
-                    if (!Files.isRegularFile(report) || !filename.equals(id + ".pdf")) continue;
+                    if (stored.contains(id) || !Files.isRegularFile(report) || !filename.equals(id + ".pdf")) continue;
                     Integer score = null;
                     String title = "Interview practice";
                     try (var pdf = Loader.loadPDF(report.toFile())) {
@@ -118,7 +161,11 @@ public class Prephire {
                     } catch (IOException unreadableMetadata) {
                         // Keep older reports discoverable even when their metadata cannot be read.
                     }
-                    entries.add(new HistoryEntry(id, Files.getLastModifiedTime(report).toInstant(), title, score));
+                    var entry = new HistoryEntry(id, Files.getLastModifiedTime(report).toInstant(), title, score);
+                    if (reportDatabase.isPresent()) {
+                        reportDatabase.get().save(profile.owner(), entry, Files.readAllBytes(report));
+                    }
+                    entries.add(entry);
                 }
             }
         }
@@ -146,6 +193,7 @@ public class Prephire {
                         change > 0 ? "+%.1f%%" : "%.1f%%", percent));
             }
         }
+        return entries;
     }
 
     @GetMapping("/get_roles/{company}") @ResponseBody
@@ -203,6 +251,20 @@ public class Prephire {
     private static String draftProblem(String text) {
         if (text.length() > MAX_DRAFT) return "Paste up to 60,000 characters of resume text.";
         return pdfProblem(text);
+    }
+
+    @PostMapping("/jobs/skills") @ResponseBody
+    ResponseEntity<?> jobSkills(@RequestParam(defaultValue = "") String skills,
+                                @RequestParam(value = "resume_pdf", required = false) MultipartFile file,
+                                HttpSession session, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        if (session.getAttribute("user") == null) return error(401, "Sign in again to match jobs.");
+        String text = file == null || file.isEmpty() ? skills : resumeText(file);
+        String problem = draftProblem(text);
+        if (!problem.isEmpty()) return error(400, problem);
+        var matches = ResumeSkills.names(text, true);
+        if (matches.isEmpty()) return error(400, "No skills recognized. Try entering skills such as Java or SQL.");
+        return ResponseEntity.ok(Map.of("skills", matches));
     }
 
     @PostMapping("/resume-compare/pdf") @ResponseBody
@@ -304,11 +366,20 @@ public class Prephire {
         } catch (IllegalArgumentException invalidId) {
             return error(400, "Invalid interview ID.");
         }
-        Path folder = Accounts.DATA.resolve("reports").resolve(profile.owner());
-        Files.createDirectories(folder);
-        Path report = folder.resolve(attempt + ".pdf");
-        if (!Files.isRegularFile(report)) saveReport(profile, data, report);
-        return ResponseEntity.ok(Map.of("status", "success", "pdf_url", "/reports/" + report.getFileName()));
+        if (reportDatabase.isPresent()) {
+            byte[] bytes = Reports.create(profile, data);
+            try (var pdf = Loader.loadPDF(bytes)) {
+                var entry = new HistoryEntry(attempt, java.time.Instant.now(),
+                        pdf.getDocumentInformation().getSubject(), Reports.averageScore(pdf));
+                reportDatabase.get().save(profile.owner(), entry, bytes);
+            }
+        } else {
+            Path folder = Accounts.DATA.resolve("reports").resolve(profile.owner());
+            Files.createDirectories(folder);
+            Path report = folder.resolve(attempt + ".pdf");
+            if (!Files.isRegularFile(report)) saveReport(profile, data, report);
+        }
+        return ResponseEntity.ok(Map.of("status", "success", "pdf_url", "/reports/" + attempt + ".pdf"));
     }
 
     private void saveReport(Accounts.Profile profile, JsonNode data, Path report) throws IOException {
@@ -326,13 +397,20 @@ public class Prephire {
             Files.deleteIfExists(pending);
         }
     }
+    private byte[] reportBytes(Accounts.Profile profile, UUID id) throws IOException {
+        var path = Accounts.DATA.resolve("reports").resolve(profile.owner()).resolve(id + ".pdf");
+        var saved = reportDatabase.flatMap(db -> db.find(profile.owner(), id));
+        if (saved.isPresent()) return saved.get();
+        return Files.isRegularFile(path) ? Files.readAllBytes(path) : null;
+    }
+
     @GetMapping("/reports/{id}.pdf") @ResponseBody
     ResponseEntity<byte[]> download(@PathVariable UUID id,HttpSession session) throws IOException {
         var profile=(Accounts.Profile)session.getAttribute("user");
         if(profile==null) return ResponseEntity.notFound().build();
-        var path=Accounts.DATA.resolve("reports").resolve(profile.owner()).resolve(id+".pdf");
-        if(!Files.isRegularFile(path)) return ResponseEntity.notFound().build();
+        byte[] bytes = reportBytes(profile, id);
+        if (bytes == null) return ResponseEntity.notFound().build();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
-                .body(Files.readAllBytes(path));
+                .body(bytes);
     }
 }

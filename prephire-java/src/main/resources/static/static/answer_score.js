@@ -154,13 +154,24 @@ function evaluateAnswer(question, answer, level) {
     }
     if (roleTask && level === "hard") criteria.push(tradeOffCriterion);
     else if (level !== "easy" || (!known && criteria.length === 1)) criteria.push(reasonCriterion);
-    const enoughWords = (answer.match(/\S+/g) || []).length >= 4;
-    const missing = criteria.filter(([, pattern]) => !enoughWords || !pattern.test(answer));
+    const words = answer.toLowerCase().match(/[\p{L}\p{N}+#]+/gu) || [];
+    const distinct = new Set(words).size;
+    const repeated = words.length >= 4 && (distinct < 3 || (words.length >= 10 && distinct <= 4));
+    const skipped = /^(?:i\s+)?(?:don['’]?t know|do not know|no idea|skip|not sure|pass)(?:\s+the answer)?[.!? ]*$/i.test(answer.trim());
+    let guidance = "";
+    if (!words.length || skipped) guidance = "Try a definition followed by one example from a project.";
+    else if (repeated) guidance = "Explain what the terms mean and how you used them instead of repeating keywords.";
+    else if (words.length < 4) guidance = "Expand your answer with a specific example.";
+    const missing = criteria.filter(([, pattern]) => guidance || !pattern.test(answer));
     // A generic explanation alone cannot establish coverage of a technical topic.
     const hasConcept = !known || criteria.slice(0, 2).some(([, pattern]) => pattern.test(answer));
     const score = hasConcept ? Math.round(100 * (criteria.length - missing.length) / criteria.length) : 0;
     const label = known ? "Concept coverage" : "Explanation coverage";
-    const feedback = missing.length ? missing.map(([hint]) => hint).join(". ") + "." : "You covered all the rubric points.";
+    const covered = criteria.filter(point => !missing.includes(point)).map(([hint]) => hint);
+    const feedback = [guidance,
+        covered.length ? "Covered: " + covered.join(" / ") + "." : "",
+        missing.length ? "Try next: " + missing.map(([hint]) => hint).join(". ") + "." : "All rubric points detected."
+    ].filter(Boolean).join(" ");
     let category = question.cat;
     if (known) category = roleTask ? question.k[0] + " scenario" : question.k[0];
     return {score, category, nextStep: missing[0]?.[0], feedback: label + ": " + score + "/100. " + feedback};

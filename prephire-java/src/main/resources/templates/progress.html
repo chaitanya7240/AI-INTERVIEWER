@@ -5,6 +5,8 @@
     <a class="brand" href="/dashboard">PrepHire</a>
     <nav aria-label="Main">
         <a href="/dashboard" th:attr="aria-current=${active == 'dashboard' ? 'page' : null}">Dashboard</a>
+        <a href="/practice" th:attr="aria-current=${active == 'practice' ? 'page' : null}">Practice</a>
+        <a href="/jobs" th:attr="aria-current=${active == 'jobs' ? 'page' : null}">Jobs</a>
         <a href="/resume-compare" th:attr="aria-current=${active == 'compare' ? 'page' : null}">Resume match</a>
         <a href="/history" th:attr="aria-current=${active == 'history' ? 'page' : null}">Interview history</a>
         <a href="/logout">Sign out</a>

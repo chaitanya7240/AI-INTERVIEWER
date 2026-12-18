@@ -6,7 +6,6 @@
     <title>Dashboard | PrepHire</title>
     <link rel="stylesheet" href="/static/studio.css">
     <script defer src="/static/progress.js"></script>
-    <script defer src="/static/resume-check.js"></script>
 </head>
 <body class="workspace">
 <header th:replace="~{progress :: navigation('dashboard')}"></header>
@@ -30,16 +29,6 @@
                 <label for="resume">Résumé PDF</label>
                 <input type="file" id="resume" name="resume_pdf" accept=".pdf,application/pdf" required aria-describedby="file-summary">
                 <p id="file-summary" class="muted">Choose a PDF with selectable text, up to 10 MB.</p>
-                <div class="resume-check">
-                    <details>
-                        <summary>Add a job description <span class="muted">(optional)</span></summary>
-                        <label for="job-description">Job requirements</label>
-                        <textarea id="job-description" rows="4" maxlength="12000" placeholder="Paste the skills and requirements from a job posting"></textarea>
-                    </details>
-                    <button type="button" id="check-resume" aria-haspopup="dialog">Check ATS score</button>
-                    <p id="check-basis" class="muted">Upload a résumé for a general check, or select a role for a skill match.</p>
-                    <p id="check-status" role="status"></p>
-                </div>
                 <fieldset>
                     <legend>Difficulty</legend>
                     <div class="choices">
@@ -50,6 +39,7 @@
                 </fieldset>
                 <p id="summary" class="muted" aria-live="polite"></p>
                 <button type="submit" class="primary" id="launch-button" disabled>Continue to interview</button>
+                <button type="submit" id="to-comparison" hidden formnovalidate formaction="/resume-compare"></button>
             </form>
         </section>
         <div class="dashboard-results">
@@ -58,48 +48,28 @@
         </div>
     </div>
 </main>
-<dialog id="resume-result" aria-labelledby="result-title">
-    <div class="section-heading">
-        <h2 id="result-title">Estimated ATS score</h2>
-        <button type="button" id="close-result" aria-label="Close résumé results" autofocus>Close</button>
-    </div>
-    <div class="resume-total">
-        <strong id="resume-score"></strong>
-        <div>
-            <b id="resume-basis"></b>
-            <p id="resume-points"></p>
-        </div>
-    </div>
-    <section id="keyword-match">
-        <h3 id="keyword-heading">Skills matched</h3>
-        <ul class="skill-tags" id="matched-skills"></ul>
-        <p id="no-matches" class="muted" hidden>No matching skills were detected.</p>
-        <div id="missing-block">
-            <h3>Skills missing from the PDF</h3>
-            <ul class="skill-tags gaps" id="missing-skills"></ul>
-            <p class="muted">Include a missing skill only if you can support it with experience or a project.</p>
-        </div>
-    </section>
-    <section id="suggestion-block">
-        <h3>Suggested improvements</h3>
-        <ul id="resume-suggestions"></ul>
-    </section>
-    <details id="passed-block">
-        <summary id="passed-heading"></summary>
-        <ul id="resume-passed"></ul>
-    </details>
-    <p class="muted">PrepHire estimates keyword coverage and résumé completeness from extracted text. Employers use their own screening criteria.</p>
-    <form id="compare-form" action="/resume-compare" method="post" enctype="multipart/form-data">
-        <button type="submit" class="primary">Compare side by side</button>
-    </form>
-</dialog>
 <script>
     const form = document.querySelector("form");
     const companySelect = document.getElementById("company-select");
     const roleSelect = document.getElementById("role-select");
     const launchButton = document.getElementById("launch-button");
     const summary = document.getElementById("summary");
+    const resumeFile = document.getElementById("resume");
     let roleRequest = 0;
+
+    resumeFile.addEventListener("change", () => {
+        resumeFile.setCustomValidity(resumeFile.files[0]?.size > 10 * 1024 * 1024
+            ? "Choose a PDF that is 10 MB or smaller." : "");
+    });
+
+    // Carry over the selected PDF and role only when the user opens Resume match.
+    document.querySelector('nav a[href="/resume-compare"]').addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!resumeFile.files.length && roleSelect.disabled) return;
+        event.preventDefault();
+        if (resumeFile.files.length && !resumeFile.reportValidity()) return;
+        form.requestSubmit(document.getElementById("to-comparison"));
+    });
 
     function updateSummary() {
         if (roleSelect.disabled) return;

@@ -51,6 +51,8 @@ final class Reports {
             var review = data.get("review");
             if (!review.isArray() || review.size() > 5000) return false;
             for (var item : review) {
+                if (item.has("example") && (!item.get("example").isTextual()
+                        || item.get("example").asText().length() > 1200)) return false;
                 if (!score(item.get("score"), 100) || !item.path("question").isTextual()
                         || !item.path("feedback").isTextual() || item.get("question").asText().length() > 2000
                         || item.get("feedback").asText().length() > 2000) return false;
@@ -188,6 +190,8 @@ final class Reports {
                     total += sum;
                     answers += entry.getValue().size();
                 }
+                pdf.getDocumentInformation().setCustomMetadataValue("PrepHireTopics",
+                        Questions.JSON.writeValueAsString(averages));
                 String average = answers == 0 ? "unscored" : String.format(Locale.ROOT, "%.0f", total / answers);
                 pdf.getDocumentInformation().setCustomMetadataValue(AVERAGE_KEY, average);
                 if (answers == 0) layout.paragraph("No scored answers were recorded.",false);
@@ -213,6 +217,19 @@ final class Reports {
                     layout.paragraph("Revisit your " + weakest.get().getKey().toLowerCase(Locale.ROOT) +
                             " answers. Give a concrete example and explain how you checked the outcome.",false);
                     layout.studyLink(weakest.get().getKey());
+                }
+                if (!data.path("review").isEmpty()) {
+                    layout.heading("Answer feedback");
+                    layout.paragraph("These checks detect rubric points. They cannot verify factual accuracy.", false);
+                    int number = 0;
+                    for (var item : data.path("review")) {
+                        layout.room(65);
+                        layout.paragraph("Q" + (++number) + ". " + item.path("question").asText(), true);
+                        layout.paragraph(item.path("feedback").asText(), false);
+                        if (!item.path("example").asText().isBlank()) {
+                            layout.paragraph("Sample: " + item.path("example").asText(), false);
+                        }
+                    }
                 }
                 if (!data.path("coding_snippet").asText().isBlank()) {
                     layout.heading("Code submission");
