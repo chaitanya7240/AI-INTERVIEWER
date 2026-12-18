@@ -1,0 +1,6 @@
+*
+!prephire-java/
+prephire-java/*
+!prephire-java/pom.xml
+!prephire-java/src/
+!prephire-java/src/**

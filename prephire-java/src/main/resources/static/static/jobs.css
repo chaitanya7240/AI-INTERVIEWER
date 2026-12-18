@@ -1,0 +1,110 @@
+.openings [hidden] { display: none !important }
+.openings p { margin: 0 }
+.intro p { margin-top: .55rem }
+.openings svg { width: 1.08rem; height: 1.08rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+.openings button, .openings .button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; font-size: .9rem }
+#refresh { color: var(--accent); border-color: #bad0c7 }
+#refresh:disabled svg { animation: spin 1.2s linear infinite }
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { #refresh:disabled svg { animation: none } }
+.openings .filters { margin-top: 1.45rem; padding: 1.3rem 1.45rem 1.15rem }
+.fields { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 1rem }
+.fields label, .dates label { font-size: .9rem; min-width: 0 }
+.openings .filters input, .openings .filters select { color: var(--ink); margin: .4rem 0 0; padding: 0 .8rem; height: 2.95rem; background: white; border-color: #bdcfc5; font-weight: 400; font-size: .96rem }
+.search { position: relative; display: block }
+.search svg { position: absolute; top: calc(50% + .2rem); transform: translateY(-50%); left: .85rem; color: #5d746c }
+.openings #search { padding-left: 2.4rem }
+.dates { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1.15rem }
+.dates button { border-color: #d2ded6; padding: .48rem .75rem; font-size: .87rem }
+.dates [aria-pressed=true] { background: #e3f4e9; border-color: #7ab699; color: #114e3d }
+.dates button span { font-weight: 650; font-variant-numeric: tabular-nums; color: #497966 }
+.dates label { display: inline-flex; align-items: center; gap: .55rem; margin-left: .45rem; font-weight: 500 }
+.openings #date { width: auto; margin: 0; height: 2.45rem; font-size: .89rem; border-color: #d2ded6 }
+.openings #date.active { background: #e3f4e9; border-color: #7ab699 }
+#reset { margin-left: auto; color: var(--accent); background: none; border: 0 }
+#reset:hover, .match:hover { text-decoration: underline }
+.portals { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem 1.1rem; font-size: .88rem; color: #47645a }
+.companies, .shortcuts, .directory-head, #company-info { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem }
+.companies, .directory-head, #company-info { justify-content: space-between }
+.companies { border-top: 1px solid #e2ebe5; margin-top: 1rem; padding-top: .9rem }
+.companies button { padding: .42rem .75rem; font-size: .87rem; color: var(--accent); border-color: #d2ded6 }
+.shortcuts button[aria-pressed=true] { background: var(--accent); color: white }
+#browse { border: none; padding-inline: .15rem; background: none; gap: .25rem }
+#browse[aria-expanded=true] svg { transform: rotate(180deg) }
+.directory-head { margin: .75rem 0; font-size: .86rem }
+.openings #find-company { max-width: 24rem; height: 2.5rem; margin: 0 }
+#company-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: .5rem; max-height: 20rem; overflow-y: auto; padding: .25rem }
+#company-list button { display: grid; justify-content: start; gap: .15rem; font-size: .9rem; text-align: left; padding: .65rem .8rem; border-color: #dbe7df }
+#company-list button:hover, #company-list button:focus-visible { background: #e7f5ed; border-color: #7ab699 }
+#company-list small { font-size: .78rem; font-weight: 400; color: var(--muted) }
+#company-info { font-size: .88rem; background: #eef6f1; color: #245445; border-radius: .6rem; margin-top: .8rem; padding: .8rem 1rem }
+#company-site { font-weight: 600 }
+.details p.summary { margin-top: .35rem; font-size: .83rem; line-height: 1.4 }
+.portals a { font-weight: 600; text-decoration: none }
+.portals a::after { content: " ↗"; font-size: .8em }
+.portals a:hover { text-decoration: underline }
+.openings #date-note { margin-top: .6rem; font-size: .86rem }
+.indexed { font-size: .8rem; color: #785016 }
+.feed-status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; margin: 1rem .15rem; color: #47645a; font-size: .86rem }
+#warning { background: #fff1d9; border: 1px solid #efdbb4; color: #764319; padding: .75rem 1rem; border-radius: 10px; font-size: .91rem; margin-bottom: 1rem }
+.openings .results { padding: 0 1.45rem }
+.list-title { padding: 1.1rem 0 }
+.list-title .muted { font-size: .83rem }
+#jobs { margin: 0; padding: 0; list-style: none }
+.listing { border-top: 1px solid #e2ebe5; padding: 1.22rem 0; display: grid; align-items: center; grid-template-columns: 2.7rem minmax(0, 1fr) 7rem auto; gap: 1rem }
+.initial { display: grid; place-items: center; width: 2.7rem; aspect-ratio: 1; border-radius: .8rem; background: #e4f1e8; color: #27624e; font-weight: 650; font-size: 1.12rem }
+.initial[data-tone="1"] { background: #f6ebd8; color: #855523 }
+.initial[data-tone="2"] { background: #e5eafa; color: #394e98 }
+.initial[data-tone="3"] { background: #efe8f8; color: #684797 }
+.details { overflow-wrap: anywhere }
+.details h3 { font-size: 1.02rem; line-height: 1.35; margin: 0 0 .34rem; font-weight: 650 }
+.details p { display: flex; flex-wrap: wrap; gap: .15rem .6rem; font-size: .89rem; color: var(--muted) }
+.details strong { font-weight: 600; color: var(--accent) }
+.location::before { content: "·"; margin-right: .55rem }
+.listing time { justify-self: start; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums }
+.listing time.new { padding: .2rem .55rem; color: #196048; background: #e6f6ea; border-radius: .45rem; font-weight: 600 }
+.actions { display: flex; align-items: center; gap: 1.1rem; justify-content: end }
+.match { text-decoration: none; max-width: 11rem; line-height: 1.4 }
+.openings .apply { border-radius: .55rem; font-size: .87rem; padding: .55rem .85rem }
+.apply svg { width: .9rem; height: .9rem }
+#empty, #more { text-align: center; padding: 1.8rem 0; border-top: 1px solid #e2ebe5 }
+#empty button { margin-top: 1rem }
+#more span { margin-left: .75rem; font-size: .84rem }
+.openings .note { margin: 1rem 0; font-size: .84rem }
+@media (max-width: 885px) {
+    .listing { grid-template-columns: 2.7rem minmax(0, 1fr) auto; gap: .75rem }
+    .listing time { grid-column: 2 }
+    .listing .actions { grid-column: 3; grid-row: 1 / span 2; flex-direction: column-reverse; gap: .6rem }
+    .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
+    .fields label:first-child { grid-column: 1 / -1 }
+}
+@media (max-width: 620px) {
+    .portals { gap: .4rem .85rem; font-size: .82rem }
+    .portals span { width: 100% }
+    .shortcuts { gap: .4rem }
+    .shortcuts button { font-size: .8rem; padding: .42rem .55rem }
+    .openings .filters { padding: 1rem }
+    .openings .results { padding: 0 1rem }
+    .intro { align-items: start; gap: .75rem }
+    .openings h1 { font-size: 1.95rem }
+    .fields { gap: .7rem }
+    .openings .fields select { font-size: .85rem; padding: 0 .4rem }
+    .dates { gap: .6rem .4rem }
+    .dates label { margin-left: 0; font-size: .83rem; gap: .3rem }
+    .dates button { font-size: .81rem; padding-inline: .5rem }
+    #reset { padding-inline: 0 }
+    .openings #date { font-size: .82rem; padding-inline: .3rem }
+    .listing { grid-template-columns: 2.25rem minmax(0, 1fr); align-items: start; gap: .55rem .75rem }
+    .initial { width: 2.25rem }
+    .listing .actions { grid-column: 1 / -1; grid-row: auto; flex-direction: row; gap: 1.2rem; margin-top: .3rem }
+    .location { width: 100% }
+    .location::before { display: none }
+}
+
+.openings .skill-panel { margin-top: 1rem; padding: 1rem 1.4rem }
+.skill-panel summary { color: var(--accent); cursor: pointer; font-weight: 700 }
+.skill-panel p, #skill-form { margin-top: .75rem }
+#skill-form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem }
+#skill-form label { flex: 1 1 15rem; min-width: 0 }
+#skill-form input { display: block; width: 100%; margin-top: .4rem; min-height: 2.8rem; padding: .65rem }
+.openings .details .skill-match, #skill-status { color: var(--accent); font-weight: 600; overflow-wrap: anywhere }

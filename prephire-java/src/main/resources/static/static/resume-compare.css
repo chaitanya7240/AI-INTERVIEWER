@@ -56,6 +56,9 @@
 .estimate { gap: 1rem; margin-right: auto }
 #score { font-size: 1.75rem; color: var(--violet); letter-spacing: -.04em; font-variant-numeric: tabular-nums }
 #breakdown { font-size: .84rem }
+#score-note { flex-basis: 100%; font-size: .84rem }
+#optional-review { margin-top: 1.5rem }
+#optional-review p { margin-top: .4rem; overflow-wrap: anywhere }
 #match-count { font-weight: 600 }
 #review, #revise { color: #4535af; border: none; padding: .46rem .8rem; background: #eeecff }
 .switcher {
@@ -167,3 +170,14 @@
     .tools button { min-height: 2.2rem }
     .compare .privacy { margin-top: .65rem }
 }
+
+#eligibility { margin: 1rem 0; padding:1rem 1.35rem; color:var(--navy) }
+#eligibility summary { cursor:pointer; font-weight:700; color:var(--violet) }
+#eligibility p { margin:.8rem 0; font-size:.9rem; line-height:1.5 }
+.elig-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:1rem }
+.elig-grid fieldset { min-width:0; border:1px solid var(--stroke); border-radius:12px; padding:1rem }
+.elig-grid legend { font-weight:700 }
+.elig-grid label { display:block; margin:.5rem 0; font-size:.9rem }
+#eligibility input { display:block; margin:.35rem 0; padding:.55rem; width:100%; border:1px solid var(--stroke); border-radius:7px }
+.elig-actions { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem }
+#elig-result { white-space:pre-line; line-height:1.65; margin-top:.8rem; font-weight:600 }

@@ -1,0 +1,13 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY prephire-java/pom.xml ./
+COPY prephire-java/src ./src
+RUN mvn -B -ntp package
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /build/target/prephire-1.0.0.jar ./prephire.jar
+ENV SERVER_ADDRESS=0.0.0.0 PORT=80 PREPHIRE_TEMPORARY=true \
+    SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+EXPOSE 80
+CMD ["java", "-Djava.awt.headless=true", "-Duser.home=/tmp", "-Dprephire.data=/tmp/prephire", "-Dprephire.open-browser=false", "-jar", "prephire.jar"]

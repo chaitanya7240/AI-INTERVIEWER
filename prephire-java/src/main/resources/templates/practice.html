@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Practice | PrepHire</title>
+    <link rel="stylesheet" href="/static/studio.css">
+    <link rel="stylesheet" href="/static/practice.css">
+    <script defer src="/static/exercises.js"></script>
+    <script defer src="/static/practice.js"></script>
+</head>
+<body class="workspace practice">
+<header th:replace="~{progress :: navigation('practice')}"></header>
+<main th:attr="data-topics=${topics},data-key=${practiceKey}">
+    <h1>Practice</h1>
+    <nav class="practice-nav" aria-label="Practice modes">
+        <a href="#plan">Study plan</a><a href="#aptitude">Aptitude</a><a href="#coding">Coding</a>
+    </nav>
+    <section id="plan" class="card">
+        <div class="plan-controls">
+            <h2>My study plan</h2>
+            <label>Duration <select id="duration"><option value="7">7 days</option><option value="30">30 days</option></select></label>
+        </div>
+        <p id="plan-source"></p>
+        <div id="topics"></div>
+        <p id="plan-progress" role="status"></p>
+        <progress id="completed" aria-label="Plan completion"></progress>
+        <ol id="days"></ol>
+        <p class="muted" id="storage-note">Your checklist stays in this browser for this account.</p>
+        <a href="/dashboard">Start a mock interview →</a>
+    </section>
+    <section class="card" id="quiz" hidden>
+        <div class="plan-controls">
+            <h2 id="quiz-title"></h2>
+            <label>Topic <select id="category"></select></label>
+        </div>
+        <p id="position"></p>
+        <progress id="quiz-progress" aria-label="Exercise progress"></progress>
+        <form id="exercise">
+            <h3 id="challenge"></h3>
+            <pre id="snippet" hidden></pre>
+            <fieldset id="answers"></fieldset>
+            <div id="explanation" hidden role="status"></div>
+            <button class="primary" id="check">Check answer</button>
+            <button class="primary" type="button" id="next" hidden>Next question</button>
+        </form>
+        <div id="summary" hidden>
+            <h3 id="final-score"></h3>
+            <p id="advice"></p>
+            <button id="retry">Retry missed questions</button>
+            <button id="restart">Start again</button>
+        </div>
+    </section>
+    <noscript>Enable JavaScript to use practice exercises.</noscript>
+</main>
+</body>
+</html>

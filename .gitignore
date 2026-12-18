@@ -1,3 +1,6 @@
 prephire-java/target/
-prephire-java/data/users.json
-prephire-java/data/reports/
+prephire-java/data/
+/data/
+.vercel/
+.env
+.env.*

@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Account | Prephire</title><link rel="stylesheet" href="/static/studio.css"></head>
 <body><header><span class="brand">Prephire</span><a href="/">Home</a></header><main class="narrow"><section class="card"><h1>Account</h1>
+<p th:if="${temporary}">Demo mode. Use sample details and a unique password. Accounts and reports can disappear when the server restarts. Download your report after each interview.</p>
 <div class="choices"><button type="button" aria-pressed="true" data-mode="login">Sign in</button><button type="button" aria-pressed="false" data-mode="register">Register</button></div>
 <section id="login"><form onsubmit="submitAuth(event, 'login')">
                 <input type="text" name="username" placeholder="Username" required>

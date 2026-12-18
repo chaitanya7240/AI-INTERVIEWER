@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/static/studio.css">
     <link rel="stylesheet" href="/static/resume-compare.css">
     <script defer src="/static/resume-compare.js"></script>
+    <script defer src="/static/eligibility.js"></script>
 </head>
 <body class="workspace compare">
 <header th:replace="~{progress :: navigation('compare')}"></header>
@@ -14,7 +15,9 @@
     <div class="section-heading">
         <div>
             <h1>Resume match</h1>
-            <p>Paste a job description and edit your resume to see how the match changes.</p>
+            <p th:unless="${listing}">Paste a job description and edit your resume to see how the match changes.</p>
+            <p th:if="${listing}"><a th:href="${listing.url()}" target="_blank" rel="noopener noreferrer"
+                th:text="|${listing.title()} · ${listing.company()}|"></a></p>
         </div>
         <div class="file-actions">
             <button id="example">Try an example</button>
@@ -25,17 +28,43 @@
             </button>
         </div>
     </div>
+    <details id="eligibility" class="card">
+        <summary>Fresher eligibility check</summary>
+        <p>Read the job description or enter the employer’s rules below. Check the suggested numbers before using them. Empty fields stay unknown.</p>
+        <form id="eligibility-form" autocomplete="off">
+            <div class="elig-grid">
+                <fieldset><legend>Your details</legend>
+                    <label>CGPA out of 10<input id="my-cgpa" type="number" min="0" max="10" step=".01"></label>
+                    <label>Graduation year<input id="my-year" type="number" min="1950" max="2100"></label>
+                    <label>Active backlogs<input id="my-backlogs" type="number" min="0" max="100"></label>
+                </fieldset>
+                <fieldset><legend>Employer requirements</legend>
+                    <label>Minimum CGPA out of 10<input id="min-cgpa" type="number" min="0" max="10" step=".01"></label>
+                    <label>Allowed years, separated by commas<input id="allowed-years" type="text" maxlength="100" placeholder="2025, 2026"></label>
+                    <label>Maximum active backlogs<input id="max-backlogs" type="number" min="0" max="100"></label>
+                </fieldset>
+            </div>
+            <div class="elig-actions">
+                <button type="button" id="read-rules">Read job description</button>
+                <button class="primary">Compare details</button>
+                <button type="reset">Clear</button>
+            </div>
+            <div role="status" id="elig-result"></div>
+        </form>
+        <p>This checks only the three rules above. Confirm them on the employer’s site. Percentages are not converted to CGPA.</p>
+    </details>
     <p id="notice" role="status" th:text="${problem}"></p>
     <div id="score-bar" hidden>
         <div class="estimate">
             <strong id="score" aria-live="polite"></strong>
             <div>
-                <b>Estimated ATS score</b>
+                <b id="score-basis"></b>
                 <p id="breakdown"></p>
             </div>
         </div>
         <span id="match-count"></span>
         <button id="review">Review changes <span aria-hidden="true">→</span></button>
+        <p id="score-note"></p>
     </div>
     <div class="switcher">
         <div role="tablist" aria-label="Comparison views">
@@ -111,7 +140,13 @@
                     <p id="missing-note"></p>
                     <h2>Matched skills</h2>
                     <ul id="matched" class="terms"></ul>
-                    <p id="no-matched-skills">None of the recognized skills appear in your resume yet.</p>
+                    <p id="no-matched-skills">No scored skills matched.</p>
+                    <div id="optional-review" hidden>
+                        <h2>Preferred skills</h2>
+                        <p>These are listed separately and do not affect the main score.</p>
+                        <p id="optional-found"></p>
+                        <p id="optional-missing"></p>
+                    </div>
                 </div>
                 <div>
                     <h2>Suggested changes</h2>

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Job openings in India | PrepHire</title>
+    <link rel="stylesheet" href="/static/studio.css">
+    <link rel="stylesheet" href="/static/jobs.css">
+    <script defer src="/static/jobs.js"></script>
+</head>
+<body class="workspace openings">
+<header th:replace="~{progress :: navigation('jobs')}"></header>
+<main>
+    <div class="section-heading intro">
+        <div>
+            <h1>Job openings in India</h1>
+            <p class="muted">Search employer listings across India. Posting dates use IST where a time is available.</p>
+        </div>
+        <button id="refresh" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
+            Refresh
+        </button>
+    </div>
+    <section class="card filters" aria-label="Filter open jobs">
+        <div class="fields">
+            <label>Search jobs
+                <span class="search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                    <input type="search" id="search" placeholder="Job title, company or city" autocomplete="off">
+                </span>
+            </label>
+            <label>Company
+                <select id="company">
+                    <option value="">All companies</option>
+                    <option th:each="employer : ${employers}" th:value="${employer.name}"
+                            th:attr="data-board=${employer.board},data-site=${employer.site}"
+                            th:text="${employer.name + (employer.board.isEmpty() ? ' · Careers site' : '')}"></option>
+                </select>
+            </label>
+            <label>Role
+                <select id="role">
+                    <option value="">All roles</option>
+                    <option value="junior">Entry-level roles</option>
+                    <option value="intern">Internships</option>
+                </select>
+            </label>
+        </div>
+        <div class="dates">
+            <button id="all" aria-pressed="true">All open jobs <span id="total"></span></button>
+            <button id="today" aria-pressed="false">Posted today <span id="new"></span></button>
+            <label>Posted on <input type="date" id="date"></label>
+            <button id="reset">Clear filters</button>
+        </div>
+        <div class="companies">
+            <div class="shortcuts" aria-label="Company shortcuts">
+                <button type="button" data-pick="KPIT">KPIT</button>
+                <button type="button" data-pick="Tech Mahindra">Tech Mahindra</button>
+                <button type="button" data-pick="L&amp;T (Larsen &amp; Toubro)">L&amp;T</button>
+                <button type="button" data-pick="LTM (LTIMindtree)">LTM</button>
+                <button type="button" data-pick="LTTS (L&amp;T Technology Services)">LTTS</button>
+            </div>
+            <button type="button" id="browse" aria-expanded="false" aria-controls="directory">
+                Browse all <span th:text="${#lists.size(employers)}"></span> companies
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+        </div>
+        <div id="directory" hidden>
+            <div class="directory-head">
+                <input type="search" id="find-company" aria-label="Find a company" placeholder="Find a company" autocomplete="off">
+                <span id="directory-total" class="muted" role="status"></span>
+            </div>
+            <div id="company-list"></div>
+        </div>
+        <div id="company-info" hidden>
+            <p id="company-note"></p>
+            <a id="company-site" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+        <p id="date-note" class="muted" hidden>Only jobs with a posting date appear here. Choose All open jobs to include undated listings from KPIT, Tech Mahindra, Google and Wipro.</p>
+    </section>
+    <details class="card skill-panel">
+        <summary>Find jobs for my skills</summary>
+        <p class="muted">Rank listings by skills in their titles and short summaries. Open Match resume to compare full requirements. Your PDF is not saved.</p>
+        <form id="skill-form" method="post" enctype="multipart/form-data" action="/jobs/skills">
+            <label>Enter skills
+                <input id="skill-text" name="skills" maxlength="1200" placeholder="Java, SQL, React" autocomplete="off">
+            </label>
+            <label>Or use a PDF instead
+                <input id="skill-pdf" name="resume_pdf" type="file" accept=".pdf,application/pdf">
+            </label>
+            <button class="primary" id="rank-jobs">Rank jobs</button>
+            <button type="reset" id="reset-skills">Clear skills</button>
+        </form>
+        <p role="status" id="skill-status"></p>
+    </details>
+    <div class="feed-status">
+        <span id="status" role="status">Checking employer boards…</span>
+        <span id="updated"></span>
+    </div>
+    <p id="warning" role="alert" hidden></p>
+    <section class="card results" aria-labelledby="count" aria-busy="true">
+        <div class="section-heading list-title">
+            <h2 id="count" aria-live="polite">Loading openings…</h2>
+            <span id="sort-label" class="muted">Newest first</span>
+        </div>
+        <div id="empty" hidden>
+            <p id="empty-text"></p>
+            <button id="show-all">Show all open jobs</button>
+        </div>
+        <ol id="jobs"></ol>
+        <div id="more" hidden>
+            <button id="load-more">Show more</button>
+            <span id="progress" class="muted"></span>
+        </div>
+    </section>
+    <p class="muted note">Listings come from employer career sites and Greenhouse. Wipro titles and cities come from its job link index.
+        Entry-level filters use job titles and advertised experience where available. Internship filters use titles.
+        Confirm availability and eligibility on the employer's site.</p>
+    <div class="portals fallback">
+        <span>Check the full India searches</span>
+        <a href="https://www.amazon.jobs/en/search?country%5B%5D=IND" target="_blank" rel="noopener noreferrer">Amazon</a>
+        <a href="https://www.google.com/about/careers/applications/jobs/results/?location=India" target="_blank" rel="noopener noreferrer">Google</a>
+        <a href="https://careers.wipro.com/search/?q=&amp;locationsearch=India" target="_blank" rel="noopener noreferrer">Wipro</a>
+    </div>
+    <noscript>Enable JavaScript to load job openings.</noscript>
+</main>
+<template id="listing">
+    <li class="listing">
+        <span class="initial" aria-hidden="true"></span>
+        <div class="details">
+            <h3></h3>
+            <p><strong></strong><span class="location"></span></p>
+        </div>
+        <time></time>
+        <div class="actions">
+            <a class="match">Match resume &amp; check eligibility</a>
+            <a class="button primary apply" target="_blank" rel="noopener noreferrer">View &amp; apply
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+            </a>
+        </div>
+    </li>
+</template>
+</body>
+</html>

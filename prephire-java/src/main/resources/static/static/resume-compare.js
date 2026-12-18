@@ -77,13 +77,23 @@ function display({result, job: jobSpans, resume: resumeSpans}) {
     const total = result.matched.length + result.missing.length;
     const checks = result.passed.length + result.suggestions.length;
     byId("score-bar").hidden = false;
+    byId("score-basis").textContent = result.basis;
     byId("score").textContent = result.score + "/100";
     byId("breakdown").textContent = total
-        ? "Skills " + result.keywordPoints + "/60 · Resume checks " + result.resumePoints + "/40"
-        : "General check · Add a job description to match skills";
+        ? result.matched.length + " of " + total + " recognized skill requirements matched"
+        : "Add a job description to match skills";
+    const optional = result.preferredMatched.length + result.preferredMissing.length;
     byId("match-count").textContent = total
-        ? result.matched.length + " of " + total + " skills matched"
-        : result.passed.length + " of " + checks + " checks passed";
+        ? "Resume checks " + result.passed.length + "/" + checks
+            + (optional ? " · Preferred " + result.preferredMatched.length + "/" + optional : "")
+        : result.passed.length + " of " + checks + " resume checks passed";
+    byId("score-note").textContent = total
+        ? (total < 3 ? "Few skills recognized. Check that the full requirements are included. " : "")
+            + "The score measures skill mentions only. It cannot verify experience or predict shortlisting."
+        : "Each check counts equally. A job match needs a role or job description.";
+    byId("optional-review").hidden = !optional;
+    byId("optional-found").textContent = "Found in your resume — " + (result.preferredMatched.join(", ") || "None");
+    byId("optional-missing").textContent = "Not found — " + (result.preferredMissing.join(", ") || "None");
     byId("empty-changes").hidden = true;
     byId("recommendations").hidden = false;
     byId("skill-review").hidden = !total;
@@ -93,7 +103,7 @@ function display({result, job: jobSpans, resume: resumeSpans}) {
     byId("missing-title").textContent = result.missing.length ? "Skills missing from your resume" : "All skills matched";
     byId("missing-note").textContent = result.missing.length
         ? "Only add a skill if you can describe how you used it."
-        : "Your resume includes all recognized skills in this description.";
+        : "Your resume covers all scored skill requirements.";
     fillList("suggestions", result.suggestions.length ? result.suggestions : ["All resume checks passed."]);
     byId("checks-title").textContent = result.passed.length + " of " + checks + " resume checks passed";
     fillList("checks", result.passed);
