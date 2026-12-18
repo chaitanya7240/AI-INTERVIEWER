@@ -2,6 +2,8 @@
 
 ## Run PrepHire
 
+On Windows, double-click **Start-PrepHire.cmd** in this folder. Keep the window open while you use the app. Press Ctrl+C to stop it. The launcher checks for an existing server and runs Maven if the executable JAR is missing or incomplete.
+
 Use Java 21 and Maven. Run these commands from the project root in PowerShell.
 
 ```powershell
