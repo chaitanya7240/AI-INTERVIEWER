@@ -277,6 +277,38 @@ final class IndiaCareers {
         });
     }
 
+    private static final String COGNIZANT = "https://careers.cognizant.com";
+    private static final Pattern COG_TOTAL = Pattern.compile(
+            "(?i)\\bof\\s*<strong>\\s*([0-9,]+)\\s*</strong>\\s*matching jobs");
+    private static final Pattern COG_LINK = Pattern.compile(
+            "(?is)\\bhref=[\"'](?:https://careers\\.cognizant\\.com)?(/india-en/jobs/([a-z0-9]{1,32})/[a-z0-9_%-]+/)[\"'][^>]*>(.*?)</a>");
+    private static final Pattern COG_PLACE = Pattern.compile(
+            "(?is)<ul\\b[^>]*\\bjob-meta\\b[^>]*>\\s*<li\\b[^>]*>(.*?)</li>");
+    private static final Pattern COG_DESCRIPTION = Pattern.compile(
+            "(?is)<article\\b[^>]*\\bcms-content\\b[^>]*>(.*?)</article>");
+
+    Batch cognizant(Board board) throws IOException, InterruptedException {
+        return search(10, index -> {
+            String url = COGNIZANT + "/india-en/jobs/?" + (index == 0 ? "" : "page=" + (index + 1) + "&")
+                    + "location=India&cname=India";
+            String html = new String(fetch.get(url), UTF_8);
+            String total = capture(COG_TOTAL, html).replace(",", "");
+            if (total.isEmpty()) throw new IOException("Missing Cognizant search results");
+            var jobs = new ArrayList<Job>();
+            for (String card : html.split("(?i)<div\\s+class=[\"']card\\s+card-job[\"']")) {
+                var link = COG_LINK.matcher(card);
+                if (!link.find()) continue;
+                String title = plainText(link.group(3)).replaceAll("\\s+", " ").strip();
+                String place = capture(COG_PLACE, card);
+                if (title.isBlank() || !place.matches("(?i).*(?:^|,\\s*)India(?:\\s*/.*)?$")) continue;
+                // Only the detail page carries a publication date. Do not invent one from the refresh.
+                jobs.add(new Job(board.slug(), link.group(2), board.company(), title, place,
+                        COGNIZANT + link.group(1), null, null, null));
+            }
+            return new Page(Integer.parseInt(total), jobs);
+        });
+    }
+
     Batch wipro(Board board) throws IOException, InterruptedException {
         String xml = new String(fetch.get("https://careers.wipro.com/sitemap.xml"), UTF_8);
         var links = WIPRO_LINK.matcher(xml);
@@ -308,6 +340,7 @@ final class IndiaCareers {
         }
         if (job.description() != null) return plainText(job.description());
         String html = new String(fetch.get(job.url()), UTF_8);
+        if (job.board().equals("cognizant")) return capture(COG_DESCRIPTION, html);
         if (job.board().equals("google")) {
             int start = html.indexOf("<h3>Minimum qualifications");
             int duties = html.indexOf("<h3>Responsibilities", start);
