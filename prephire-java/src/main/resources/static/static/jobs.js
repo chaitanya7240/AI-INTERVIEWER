@@ -22,6 +22,9 @@ const employers = [...company.options].slice(1).map(option => ({
     name: option.value, board: option.dataset.board, site: option.dataset.site
 }));
 const aliases = new Map([
+    ["cts", "Cognizant"], ["cogzinint", "Cognizant"], ["cognizent", "Cognizant"],
+    ["cognizant technology solutions", "Cognizant"], ["phone pe", "PhonePe"],
+    ["service now", "ServiceNow"], ["wns", "WNS Global Services"], ["t systems", "T-Systems India"],
     ["techm", "Tech Mahindra"], ["tech m", "Tech Mahindra"], ["techmahindra", "Tech Mahindra"],
     ["kpit technologies", "KPIT"], ["l&t", "L&T (Larsen & Toubro)"], ["l and t", "L&T (Larsen & Toubro)"],
     ["lnt", "L&T (Larsen & Toubro)"], ["larsen and toubro", "L&T (Larsen & Toubro)"],
@@ -76,6 +79,7 @@ function showCompany() {
     info.hidden = !selected?.site;
     if (!info.hidden) {
         const notes = {
+            cognizant: "Cognizant shows posting dates on the job detail page. Choose All open jobs to see its India listings.",
             techm: "Selected jobs from Tech Mahindra’s public pages. Search by title on its site for the full list.",
             kpit: "KPIT lists required skills and experience. Check the posting for full requirements.",
             wipro: "These links come from Wipro’s job index. Check availability before applying."
@@ -216,8 +220,9 @@ function render() {
     const selected = showCompany();
     const external = selected && !selected.board;
     const terms = (selected && !company.value ? "" : normalize(search.value).trim()
+        .replace(/\b(?:cts|cogzinint|cognizent)\b/g, "cognizant")
         .replace(/\btech\s*m(?:ahindra)?\b/g, "tech mahindra")).split(/\s+/);
-    const chosenDate = mode === "today" ? feed.today : date.value;
+    const chosenDate = mode === "today" ? feed?.today : date.value;
     field("date-note").hidden = !chosenDate || external;
     if (!feed && !external) return;
     const filtered = external ? [] : feed.jobs.filter(job => {
@@ -252,6 +257,8 @@ function render() {
     field("show-all").hidden = !feed?.jobs.length && !external;
     if (!size) {
         field("empty-text").textContent = external ? "Use the official careers link above to see openings and apply."
+            : selected?.site && feed.unavailable.includes(selected.name)
+            ? "We could not load all openings for " + selected.name + ". Check the careers link above."
             : feed.unavailable.length === feed.sources && !feed.jobs.length
             ? "Could not load any employer boards. Try refreshing in a minute."
             : "No listings match these filters. Try another date or show all open jobs.";
