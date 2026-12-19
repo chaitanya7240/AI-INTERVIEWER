@@ -32,6 +32,18 @@ final class JobFeed {
         }
     }
     private static final List<Board> BOARDS = List.of(
+        new Board("cognizant", "Cognizant", "careers.cognizant.com"),
+        Board.smart("ServiceNow", "ServiceNow"),
+        Board.smart("phonepelimited", "PhonePe"),
+        Board.smart("SWIGGY", "Swiggy"),
+        Board.smart("T-SystemsICTIndiaPvtLtd1", "T-Systems India"),
+        Board.smart("WNSGlobalServices144", "WNS Global Services"),
+        Board.smart("Visa", "Visa"),
+        Board.smart("NCS3", "NCS"),
+        Board.smart("Avaloq1", "Avaloq"),
+        Board.smart("AbbVie", "AbbVie"),
+        Board.smart("Konecranes", "Konecranes"),
+        Board.smart("Rotork1", "Rotork"),
         new Board("kpit", "KPIT", "talentojo.kpit.com"),
         new Board("techm", "Tech Mahindra", "careers.techmahindra.com"),
         new Board("ltm", "LTM (LTIMindtree)", "careers.ltm.com"),
@@ -248,6 +260,7 @@ final class JobFeed {
         try {
             if (board.smart()) return careers.smart(board);
             return switch (board.slug()) {
+                case "cognizant" -> careers.cognizant(board);
                 case "kpit" -> careers.kpit(board);
                 case "techm" -> careers.techMahindra(board);
                 case "ltm", "ltts" -> careers.indiaSearch(board);
@@ -314,7 +327,7 @@ final class JobFeed {
     Posting posting(String slug, String id) throws IOException, InterruptedException {
         Board board = BOARDS.stream().filter(b -> b.slug().equals(slug)).findFirst().orElse(null);
         if (board == null || !id.matches("[A-Za-z0-9]{1,32}")) return null;
-        if (board.smart() || Set.of("amazon", "google", "wipro", "kpit", "techm", "ltm", "ltts").contains(slug)) {
+        if (board.smart() || Set.of("cognizant", "amazon", "google", "wipro", "kpit", "techm", "ltm", "ltts").contains(slug)) {
             Job job = findListing(board, id);
             if (job == null) return null;
             try {
