@@ -2,12 +2,35 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
 COPY prephire-java/pom.xml ./
 COPY prephire-java/src ./src
-RUN mvn -B -ntp package
+# Preview deployments have no access to the production database.
+RUN mvn -B -ntp package && cp target/prephire-1.0.0.jar /preview.jar \
+    && mvn -B -ntp -Ppostgres clean package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
+COPY --from=build /preview.jar ./preview.jar
 COPY --from=build /build/target/prephire-1.0.0.jar ./prephire.jar
-ENV SERVER_ADDRESS=0.0.0.0 PORT=80 PREPHIRE_TEMPORARY=true \
-    SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+ENV SERVER_ADDRESS=0.0.0.0 PORT=80 SERVER_SERVLET_SESSION_COOKIE_SECURE=true \
+    SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=4 SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0 \
+    SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT=60000
 EXPOSE 80
-CMD ["java", "-Djava.awt.headless=true", "-Duser.home=/tmp", "-Dprephire.data=/tmp/prephire", "-Dprephire.open-browser=false", "-jar", "prephire.jar"]
+# Vercel injects the sensitive Neon variables at runtime only.
+RUN <<'EOF'
+cat > /app/start.sh <<'SCRIPT'
+#!/bin/sh
+set -eu
+if [ "${VERCEL_ENV:-}" = preview ] && [ -z "${PGHOST:-}" ]; then
+    export PREPHIRE_TEMPORARY=true
+    jar=/app/preview.jar
+else
+    export PREPHIRE_TEMPORARY=false
+    : "${PGHOST:?Missing Neon host}" "${PGDATABASE:?Missing database}" "${PGUSER:?Missing user}" "${PGPASSWORD:?Missing password}"
+    export SPRING_DATASOURCE_URL="jdbc:postgresql://${PGHOST}:5432/${PGDATABASE}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory&prepareThreshold=0"
+    export SPRING_DATASOURCE_USERNAME="$PGUSER"
+    export SPRING_DATASOURCE_PASSWORD="$PGPASSWORD"
+    jar=/app/prephire.jar
+fi
+exec java -Djava.awt.headless=true -Duser.home=/tmp -Dprephire.data=/tmp/prephire -Dprephire.open-browser=false -jar "$jar"
+SCRIPT
+EOF
+CMD ["sh", "/app/start.sh"]
