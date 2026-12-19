@@ -190,7 +190,12 @@ final class JobFeed {
     }
 
     private byte[] page(String url) throws IOException, InterruptedException {
-        var req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET().build();
+        var builder = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET();
+        if (url.startsWith("https://careers.cognizant.com/india-en/jobs/")) {
+            builder.header("Accept", "text/html").header("Accept-Language", "en-IN,en;q=0.9")
+                    .header("User-Agent", "PrepHire/1.0 (India job listings)");
+        }
+        var req = builder.build();
         var response = download(req);
         // Wipro redirects numeric job links to a localized version of the same posting.
         if (url.startsWith("https://careers.wipro.com/job/") &&
