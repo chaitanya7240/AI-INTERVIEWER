@@ -1,6 +1,6 @@
-# PrepHire · Interview practice and résumé feedback
+# PrepHire · Interview practice and resume feedback
 
-[Open PrepHire](https://ai-interviewer-dun-beta.vercel.app/) · [Local setup](#run-prephire) · [Résumé matching](#resume-match) · [Storage options](#optional-postgresql-accounts-and-interview-reports)
+[Open PrepHire](https://ai-interviewer-dun-beta.vercel.app/) · [Local setup](#run-prephire) · [Resume matching](#resume-match) · [Storage options](#optional-postgresql-accounts-and-interview-reports)
 
 PrepHire helps job seekers practise a mock interview, review feedback and build a study plan from their results. The Java 21 application uses Spring Boot and Maven. Choose local file storage or the optional PostgreSQL build.
 
