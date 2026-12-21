@@ -32,7 +32,6 @@ final class JobFeed {
         }
     }
     private static final List<Board> BOARDS = List.of(
-        new Board("cognizant", "Cognizant", "careers.cognizant.com"),
         Board.smart("ServiceNow", "ServiceNow"),
         Board.smart("phonepelimited", "PhonePe"),
         Board.smart("SWIGGY", "Swiggy"),
@@ -190,12 +189,7 @@ final class JobFeed {
     }
 
     private byte[] page(String url) throws IOException, InterruptedException {
-        var builder = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET();
-        if (url.startsWith("https://careers.cognizant.com/india-en/jobs/")) {
-            builder.header("Accept", "text/html").header("Accept-Language", "en-IN,en;q=0.9")
-                    .header("User-Agent", "PrepHire/1.0 (India job listings)");
-        }
-        var req = builder.build();
+        var req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).GET().build();
         var response = download(req);
         // Wipro redirects numeric job links to a localized version of the same posting.
         if (url.startsWith("https://careers.wipro.com/job/") &&
@@ -265,7 +259,6 @@ final class JobFeed {
         try {
             if (board.smart()) return careers.smart(board);
             return switch (board.slug()) {
-                case "cognizant" -> careers.cognizant(board);
                 case "kpit" -> careers.kpit(board);
                 case "techm" -> careers.techMahindra(board);
                 case "ltm", "ltts" -> careers.indiaSearch(board);
@@ -332,7 +325,7 @@ final class JobFeed {
     Posting posting(String slug, String id) throws IOException, InterruptedException {
         Board board = BOARDS.stream().filter(b -> b.slug().equals(slug)).findFirst().orElse(null);
         if (board == null || !id.matches("[A-Za-z0-9]{1,32}")) return null;
-        if (board.smart() || Set.of("cognizant", "amazon", "google", "wipro", "kpit", "techm", "ltm", "ltts").contains(slug)) {
+        if (board.smart() || Set.of("amazon", "google", "wipro", "kpit", "techm", "ltm", "ltts").contains(slug)) {
             Job job = findListing(board, id);
             if (job == null) return null;
             try {
