@@ -1,4 +1,16 @@
-# AI-INTERVIEWER
+# PrepHire · Interview practice and résumé feedback
+
+[Open PrepHire](https://ai-interviewer-dun-beta.vercel.app/) · [Local setup](#run-prephire) · [Résumé matching](#resume-match) · [Storage options](#optional-postgresql-accounts-and-interview-reports)
+
+PrepHire helps job seekers practise a mock interview, review feedback and build a study plan from their results. The Java 21 application uses Spring Boot and Maven. Choose local file storage or the optional PostgreSQL build.
+
+## Try a session
+
+1. Register a test account and sign in. Local and hosted accounts are separate.
+2. Complete a mock interview. Review the feedback and open **Practice** to see a study checklist.
+3. Compare a sample résumé with a job description in **Resume match**. The score estimates coverage of the listed requirements.
+
+Use sample data for demos. Keep account files, private PDFs and database credentials outside Git.
 
 ## Run PrepHire
 
@@ -14,6 +26,19 @@ java -jar target/prephire-1.0.0.jar
 
 The app opens at http://127.0.0.1:8080/. Start it from the same directory each time so it finds your accounts and reports under `data`.
 
+### Quick checks
+
+From `prephire-java`, run the JavaScript checks using Node.js. The PowerShell checks require the built application and JDK 21.
+
+```powershell
+node checks/PracticeChecks.js
+node checks/AnswerChecks.js
+.\checks\Run-ResumeChecks.ps1
+.\checks\Run-JobChecks.ps1
+```
+
+If startup fails, check `java -version` and `mvn -version`. Both should use JDK 21. Stop any older instance on port 8080 before restarting.
+
 ## Placement practice
 
 Open **Practice** after signing in. Choose a 7-day or 30-day checklist generated from the lowest topic scores in the latest scored interview. Older reports without topic data use a general plan. Checklist progress is saved per account and topic scores in this browser. Aptitude and Coding each have 12 exercises with explanations and a retry option. Coding covers Java, Python and SQL through snippet completion and output questions. No submitted code is executed.
@@ -22,7 +47,7 @@ Mock interviews can add up to two follow-up prompts based on answer coverage. Sa
 
 Open **Resume match** directly or from a job listing. Expand **Fresher eligibility check**, read the job description and review suggested rules before comparing CGPA, year and active backlogs. This local comparison cannot confirm eligibility. It does not convert percentages or infer unstated rules.
 
-Run node checks/PracticeChecks.js from prephire-java to check the practice features.
+Run `node checks/PracticeChecks.js` from `prephire-java` to check the practice features.
 
 ## Interview feedback
 
