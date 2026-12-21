@@ -69,9 +69,39 @@ function browse(open) {
     }
 }
 
+const cognizantPrefix = /^(?:cognizant(?:\s+technology\s+solutions)?|cts|cogzinint|cognizent)\b\s*/i;
+
+function cognizantSearch(site) {
+    // Cognizant applies India and keyword filters in the browser. Send only a keyword on click.
+    const keyword = search.value.trim().replace(cognizantPrefix, "").trim()
+        || ({junior: "Graduate", intern: "Intern"}[role.value] || "");
+    const links = document.createElement("span");
+    links.className = "shortcuts";
+    links.style.justifyContent = "center";
+    function addSearch(term, label, primary = false) {
+        const url = new URL(site);
+        if (term) url.searchParams.set("keyword", term);
+        url.hash = "results";
+        const anchor = document.createElement("a");
+        anchor.href = url.href;
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+        anchor.className = primary ? "button primary" : "button";
+        anchor.textContent = label;
+        links.append(anchor);
+    }
+    addSearch(keyword, keyword ? "Search Cognizant India for “" + keyword + "”" : "View all Cognizant India openings", true);
+    for (const term of ["Java", "SQL", "Testing", "Graduate", "Intern"]) {
+        if (term.toLowerCase() !== keyword.toLowerCase()) addSearch(term, term);
+    }
+    field("empty-text").replaceChildren(links);
+}
+
 function showCompany() {
     const name = companyQuery(company.value || search.value);
-    const selected = employers.find(entry => companyQuery(entry.name) === name);
+    const selected = !company.value && cognizantPrefix.test(search.value.trim())
+        ? employers.find(entry => entry.name === "Cognizant")
+        : employers.find(entry => companyQuery(entry.name) === name);
     for (const button of document.querySelectorAll(".shortcuts button"))
         button.setAttribute("aria-pressed", button.dataset.pick === selected?.name);
     const info = field("company-info");
@@ -79,12 +109,13 @@ function showCompany() {
     info.hidden = !selected?.site;
     if (!info.hidden) {
         const notes = {
-            cognizant: "Cognizant shows posting dates on the job detail page. Choose All open jobs to see its India listings.",
             techm: "Selected jobs from Tech Mahindra’s public pages. Search by title on its site for the full list.",
             kpit: "KPIT lists required skills and experience. Check the posting for full requirements.",
             wipro: "These links come from Wipro’s job index. Check availability before applying."
         };
-        field("company-note").textContent = !selected.board
+        field("company-note").textContent = selected.name === "Cognizant"
+            ? "Search current openings on Cognizant’s India site. Check dates and eligibility there. PrepHire’s date and resume filters don’t apply."
+            : !selected.board
             ? "This company lists jobs on its own site. Its openings are outside the automatic feed."
             : notes[selected.board] || "Check the employer’s website for more opportunities.";
         site.href = selected.site;
@@ -218,7 +249,8 @@ function normalize(text) {
 
 function render() {
     const selected = showCompany();
-    const external = selected && !selected.board;
+    const cognizant = selected?.name === "Cognizant";
+    const external = selected && (!selected.board || cognizant);
     const terms = (selected && !company.value ? "" : normalize(search.value).trim()
         .replace(/\b(?:cts|cogzinint|cognizent)\b/g, "cognizant")
         .replace(/\btech\s*m(?:ahindra)?\b/g, "tech mahindra")).split(/\s+/);
@@ -246,16 +278,19 @@ function render() {
         const hits = filtered.filter(job => counts.get(job)).length;
         order = hits ? hits + " with matching skills first" : "No skill matches · Newest first";
     }
-    field("sort-label").textContent = order;
+    field("sort-label").textContent = external ? "" : order;
     const size = filtered.length;
-    field("count").textContent = external ? selected.name : size === 0 && feed.pending ? "Checking for openings…"
+    field("count").textContent = cognizant ? "Cognizant India openings" : external ? selected.name
+        : size === 0 && feed.pending ? "Checking for openings…"
         : size + (size === 1 ? " opening" : " openings");
     list.replaceChildren(...filtered.slice(0, limit).map(row));
     field("more").hidden = size <= limit;
     field("progress").textContent = "Showing " + Math.min(size, limit) + " of " + size;
     field("empty").hidden = size > 0 || (!external && feed.pending > 0);
     field("show-all").hidden = !feed?.jobs.length && !external;
-    if (!size) {
+    if (cognizant) {
+        cognizantSearch(selected.site);
+    } else if (!size) {
         field("empty-text").textContent = external ? "Use the official careers link above to see openings and apply."
             : selected?.site && feed.unavailable.includes(selected.name)
             ? "We could not load all openings for " + selected.name + ". Check the careers link above."
