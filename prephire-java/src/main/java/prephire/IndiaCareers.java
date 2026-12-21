@@ -277,51 +277,6 @@ final class IndiaCareers {
         });
     }
 
-    private static final String COGNIZANT = "https://careers.cognizant.com";
-    private static final Pattern COG_TOTAL = Pattern.compile(
-            "(?i)\\bof(?:\\s|<[^>]*>|&nbsp;)*([0-9,]+)(?:\\s|<[^>]*>|&nbsp;)*matching jobs?");
-    private static final Pattern COG_LINK = Pattern.compile(
-            "(?is)\\bhref\\s*=\\s*[\"'](?:https://careers\\.cognizant\\.com)?(/india-en/jobs/([a-z0-9]{1,32})/[a-z0-9_%-]+/)[\"'][^>]*>(.*?)</a>");
-    private static final Pattern COG_PLACE = Pattern.compile(
-            "(?is)<ul\\b[^>]*\\bjob-meta\\b[^>]*>.*?<li\\b[^>]*>(.*?)</li>");
-    private static final Pattern COG_DESCRIPTION = Pattern.compile(
-            "(?is)<article\\b[^>]*\\bcms-content\\b[^>]*>(.*?)</article>");
-
-    Batch cognizant(Board board) throws IOException, InterruptedException {
-        return search(10, index -> {
-            String url = COGNIZANT + "/india-en/jobs/?" + (index == 0 ? "" : "page=" + (index + 1) + "&")
-                    + "location=India&cname=India";
-            String html;
-            try {
-                html = new String(fetch.get(url), UTF_8);
-            } catch (IOException failure) {
-                if (index == 0) System.getLogger("prephire.jobs").log(System.Logger.Level.WARNING,
-                        "Cognizant India unavailable: " + failure.getClass().getSimpleName() + " " + failure.getMessage());
-                throw failure;
-            }
-            String total = capture(COG_TOTAL, html).replace(",", "");
-            var jobs = new ArrayList<Job>();
-            for (String card : html.split("(?i)(?=<h2\\b)")) {
-                var link = COG_LINK.matcher(card);
-                if (!link.find()) continue;
-                String title = plainText(link.group(3)).replaceAll("\\s+", " ").strip();
-                String place = capture(COG_PLACE, card.substring(link.end()));
-                if (title.isBlank() || !place.matches("(?i).*(?:^|,\\s*)India(?:\\s*/.*)?$")) continue;
-                // Only the detail page carries a publication date. Do not invent one from the refresh.
-                jobs.add(new Job(board.slug(), link.group(2), board.company(), title, place,
-                        COGNIZANT + link.group(1), null, null, null));
-            }
-            if (index == 0 && (total.isEmpty() || jobs.isEmpty() && !total.equals("0"))) {
-                System.getLogger("prephire.jobs").log(System.Logger.Level.WARNING,
-                        "Cognizant India page: chars={0}, total={1}, job links={2}, places={3}, India jobs={4}",
-                        html.length(), total, COG_LINK.matcher(html).results().count(),
-                        COG_PLACE.matcher(html).results().count(), jobs.size());
-                if (jobs.isEmpty()) throw new IOException("Missing Cognizant India results");
-            }
-            return new Page(total.isEmpty() ? jobs.size() + 1 : Integer.parseInt(total), jobs);
-        });
-    }
-
     Batch wipro(Board board) throws IOException, InterruptedException {
         String xml = new String(fetch.get("https://careers.wipro.com/sitemap.xml"), UTF_8);
         var links = WIPRO_LINK.matcher(xml);
@@ -353,7 +308,6 @@ final class IndiaCareers {
         }
         if (job.description() != null) return plainText(job.description());
         String html = new String(fetch.get(job.url()), UTF_8);
-        if (job.board().equals("cognizant")) return capture(COG_DESCRIPTION, html);
         if (job.board().equals("google")) {
             int start = html.indexOf("<h3>Minimum qualifications");
             int duties = html.indexOf("<h3>Responsibilities", start);
