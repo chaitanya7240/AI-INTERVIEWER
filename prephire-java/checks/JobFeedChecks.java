@@ -144,31 +144,12 @@ public class JobFeedChecks {
             var analyst = smart.jobs().getFirst();
             if (smart.jobs().size()!=1 || !analyst.posted().equals(LocalDate.of(2020,1,2))
                     || !local.smartDescription(analyst).equals("SQL")) throw new AssertionError(smart);
-            String root = "https://careers.cognizant.com/india-en/jobs/";
-            String card = """
-                    <div class="card card-job" data-id="0000123"><div class="card-body">
-                    <h2><a class="stretched-link js-view-job" href="/india-en/jobs/0000123/java-qa/">Java &amp; QA</a></h2>
-                    <ul class="list-inline job-meta"><li class="list-inline-item">Chennai, Tamil Nadu, India</li></ul></div></div>
-                    """;
-            var cts = new IndiaCareers(url -> {
-                if (url.equals(root + "?location=India&cname=India"))
-                    return ("of <strong>11</strong> matching jobs" + card + card
-                        + card.replace("0000123", "456").replace("Chennai, Tamil Nadu, India", "Indianapolis, United States")
-                        + card.replace("0000123", "777").replace("href=\"/", "href=\"https://other.example/")).getBytes(UTF_8);
-                if (url.equals(root + "?page=2&location=India&cname=India"))
-                    return ("of <strong>11</strong> matching jobs" + card.replace("0000123", "999")).getBytes(UTF_8);
-                if (url.equals(root + "0000123/java-qa/"))
-                    return "<article class=\"cms-content\"><p>Java &amp; SQL</p></article>Footer".getBytes(UTF_8);
-                throw new AssertionError(url);
-            }, pages);
-            var cognizant = cts.cognizant(new JobFeed.Board("cognizant","Cognizant","careers.cognizant.com"));
-            var first = cognizant.jobs().getFirst();
-            if (!cognizant.partial() || cognizant.jobs().size()!=2 || !first.id().equals("0000123")
-                    || !cognizant.jobs().getLast().id().equals("999") || !first.title().equals("Java & QA")
-                    || first.posted()!=null || !cts.description(first).equals("Java & SQL"))
-                throw new AssertionError(cognizant);
             var employers = JobFeed.employers();
-            for (String name : java.util.List.of("Cognizant", "PhonePe", "Swiggy", "ServiceNow", "T-Systems India",
+            var cts = employers.stream().filter(e -> e.name().equals("Cognizant")).toList();
+            if (cts.size()!=1 || !cts.getFirst().board().isEmpty() || !cts.getFirst().site().equals(
+                    "https://careers.cognizant.com/india-en/jobs/?location=India&cname=India"))
+                throw new AssertionError("Expected a direct Cognizant India search");
+            for (String name : java.util.List.of("PhonePe", "Swiggy", "ServiceNow", "T-Systems India",
                     "WNS Global Services", "Visa", "NCS", "Avaloq", "AbbVie", "Konecranes", "Rotork"))
                 if (employers.stream().filter(e -> e.name().equals(name) && !e.board().isEmpty()).count()!=1)
                     throw new AssertionError("Missing or duplicate board " + name);
