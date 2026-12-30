@@ -1,6 +1,6 @@
 "use strict";
 
-// Only job titles belong in this index. Skills and locations have a separate filter.
+// Match only job titles. Skill ranking is handled separately.
 const titleIndex = new WeakMap();
 const internships = /\b(?:interns?|internships?|apprentice(?:ship)?s?)\b/i;
 const junior = /\b(?:junior|jr|freshers?|trainee|graduate|new grad|entry[ -]level|early careers?|campus hire|(?:engineer|analyst|developer|specialist|sde|swe)(?:[ -]i|[ -]?1))\b/i;
@@ -55,15 +55,8 @@ function matchesRole(query) {
     };
 }
 
-function normalize(text) {
-    return text.toLowerCase().replaceAll("bangalore", "bengaluru").replaceAll("gurgaon", "gurugram");
-}
-
-function filterOpenings(jobs, {role = "", company, experience, keyword = ""}) {
+function filterOpenings(jobs, {role = "", company, experience}) {
     const matchesTitle = matchesRole(role);
-    const terms = normalize(keyword).trim()
-        .replace(/\b(?:cts|cogzinint|cognizent)\b/g, "cognizant")
-        .replace(/\btech\s*m(?:ahindra)?\b/g, "tech mahindra").split(/\s+/).filter(Boolean);
     return jobs.filter(job => {
         if (company && job.company !== company) return false;
         if (!matchesTitle(job)) return false;
@@ -71,10 +64,7 @@ function filterOpenings(jobs, {role = "", company, experience, keyword = ""}) {
             const years = job.summary?.experience?.match(/^(\d+)/);
             if (senior.test(job.title) || (years ? Number(years[1]) > 1 : !junior.test(job.title))) return false;
         }
-        if (experience === "intern" && !internships.test(job.title)) return false;
-        if (!terms.length) return true;
-        const text = normalize([job.company, job.title, job.location, job.summary?.skills].join(" "));
-        return terms.every(term => text.includes(term));
+        return experience !== "intern" || internships.test(job.title);
     });
 }
 

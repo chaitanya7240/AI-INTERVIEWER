@@ -1,7 +1,6 @@
 const field = id => document.getElementById(id);
 const jobRole = field("job-role");
 const roleOptions = field("role-options");
-const search = field("search");
 const company = field("company");
 const experience = field("experience");
 const date = field("date");
@@ -103,8 +102,8 @@ const aliases = new Map([
 ]);
 
 function companyQuery(text) {
-    const key = normalize(text).trim().replace(/\s+/g, " ").replace(/\s*&\s*/g, "&");
-    return normalize(aliases.get(key) || key).replace(/\s*&\s*/g, "&");
+    const key = text.toLowerCase().trim().replace(/\s+/g, " ").replace(/\s*&\s*/g, "&");
+    return (aliases.get(key) || key).toLowerCase().replace(/\s*&\s*/g, "&");
 }
 
 function directory() {
@@ -137,11 +136,9 @@ function browse(open) {
     }
 }
 
-const cognizantPrefix = /^(?:cognizant(?:\s+technology\s+solutions)?|cts|cogzinint|cognizent)\b\s*/i;
-
 function cognizantSearch(site) {
     // Cognizant applies India and keyword filters in the browser. Send only a keyword on click.
-    const keyword = jobRole.value.trim() || search.value.trim().replace(cognizantPrefix, "").trim()
+    const keyword = jobRole.value.trim()
         || ({junior: "Graduate", intern: "Intern"}[experience.value] || "");
     const links = document.createElement("span");
     links.className = "shortcuts";
@@ -166,10 +163,7 @@ function cognizantSearch(site) {
 }
 
 function showCompany() {
-    const name = companyQuery(company.value || search.value);
-    const selected = !company.value && cognizantPrefix.test(search.value.trim())
-        ? employers.find(entry => entry.name === "Cognizant")
-        : employers.find(entry => companyQuery(entry.name) === name);
+    const selected = employers.find(entry => entry.name === company.value);
     for (const button of document.querySelectorAll(".shortcuts button"))
         button.setAttribute("aria-pressed", button.dataset.pick === selected?.name);
     const info = field("company-info");
@@ -203,8 +197,6 @@ field("directory").addEventListener("keydown", event => {
 document.querySelector(".filters").addEventListener("click", event => {
     const button = event.target.closest("button[data-pick]");
     if (!button) return;
-    const keyword = companyQuery(search.value);
-    if (keyword && employers.some(entry => companyQuery(entry.name) === keyword)) search.value = "";
     company.value = button.dataset.pick;
     if (!field("directory").hidden) {
         browse(false);
@@ -327,8 +319,7 @@ function render() {
     }
     const query = jobRole.value.trim();
     const openings = external ? [] : filterOpenings(feed.jobs, {
-        role: query, company: selected?.name, experience: experience.value,
-        keyword: selected && !company.value ? "" : search.value
+        role: query, company: selected?.name, experience: experience.value
     });
     field("total").textContent = external ? "" : openings.length;
     field("new").textContent = external ? "" : openings.filter(job => job.posted === feed.today).length;
@@ -374,7 +365,7 @@ function filter() {
 function clearFilters() {
     browse(false);
     showRoles(false);
-    jobRole.value = search.value = company.value = experience.value = date.value = "";
+    jobRole.value = company.value = experience.value = date.value = "";
     mode = "all";
     filter();
 }
@@ -438,7 +429,6 @@ async function load(refresh = false) {
     }
 }
 
-search.addEventListener("input", filter);
 for (const control of [experience, company]) control.addEventListener("change", filter);
 date.addEventListener("change", () => {
     mode = date.value ? "date" : "all";
