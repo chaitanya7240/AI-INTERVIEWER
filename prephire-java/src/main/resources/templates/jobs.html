@@ -6,6 +6,7 @@
     <title>Job openings in India | PrepHire</title>
     <link rel="stylesheet" href="/static/studio.css">
     <link rel="stylesheet" href="/static/jobs.css">
+    <script defer src="/static/job-roles.js"></script>
     <script defer src="/static/jobs.js"></script>
 </head>
 <body class="workspace openings">
@@ -14,7 +15,7 @@
     <div class="section-heading intro">
         <div>
             <h1>Job openings in India</h1>
-            <p class="muted">Search employer listings across India. Posting dates use IST where a time is available.</p>
+            <p class="muted">Search by job title or choose a suggestion from current openings.</p>
         </div>
         <button id="refresh" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
@@ -23,11 +24,18 @@
     </div>
     <section class="card filters" aria-label="Filter open jobs">
         <div class="fields">
-            <label>Search jobs
+            <div class="role-field">
+                <label for="job-role">Job role</label>
                 <span class="search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                    <input type="search" id="search" placeholder="Job title, company or city" autocomplete="off">
+                    <input type="search" id="job-role" placeholder="Java Developer or QA Engineer"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="role-options"
+                           autocomplete="off" spellcheck="false" enterkeyhint="search">
                 </span>
+                <ul id="role-options" role="listbox" aria-label="Matching job titles" hidden></ul>
+            </div>
+            <label class="keyword">City or keyword
+                <input type="search" id="search" placeholder="City, company or skill" autocomplete="off">
             </label>
             <label>Company
                 <select id="company">
@@ -37,9 +45,9 @@
                             th:text="${employer.name + (employer.board.isEmpty() ? ' · Careers site' : '')}"></option>
                 </select>
             </label>
-            <label>Role
-                <select id="role">
-                    <option value="">All roles</option>
+            <label>Experience
+                <select id="experience">
+                    <option value="">All levels</option>
                     <option value="junior">Entry-level roles</option>
                     <option value="intern">Internships</option>
                 </select>
@@ -116,7 +124,7 @@
             <span id="progress" class="muted"></span>
         </div>
     </section>
-    <p class="muted note">Listings come from employer career sites and Greenhouse. Wipro titles and cities come from its job link index.
+    <p class="muted note">Posting dates use IST where a time is available. Listings come from employer career sites, Greenhouse and SmartRecruiters. Wipro titles and cities come from its job link index.
         Entry-level filters use job titles and advertised experience where available. Internship filters use titles.
         Confirm availability and eligibility on the employer's site.</p>
     <div class="portals fallback">

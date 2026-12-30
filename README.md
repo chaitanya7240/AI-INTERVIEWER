@@ -33,6 +33,7 @@ From `prephire-java`, run the JavaScript checks using Node.js. The PowerShell ch
 ```powershell
 node checks/PracticeChecks.js
 node checks/AnswerChecks.js
+node checks/JobRoleChecks.js
 .\checks\Run-ResumeChecks.ps1
 .\checks\Run-JobChecks.ps1
 ```
@@ -57,12 +58,16 @@ Run `node checks/AnswerChecks.js` from `prephire-java` to test the answer rubric
 
 ## Job openings in India
 
+On **Jobs**, type a **Job role** such as Java Developer, Data Analyst or QA. Results update as you type. Choose a suggested title with a click or use the arrow keys and Enter. Suggestions come from the matching openings already loaded. The role search recognizes common variants such as SDE and Software Engineer. It looks only at titles, so Java does not match JavaScript.
+
+Use **City or keyword** to search across locations, employers, titles and listed skills. Combine it with **Company**, **Experience** and a posting date. The counts on **All open jobs** and **Posted today** reflect the other filters. **Clear filters** restores the full feed.
+
 Open **Find jobs for my skills** on the Jobs page. Type a list of skills or upload a selectable PDF. The PDF takes priority. PrepHire ranks filtered jobs by the number of distinct matching skills in their titles and short summaries, keeping newest first for ties. It shows the terms that matched and keeps other jobs visible. Select **Clear skills** to restore the default order. Matching does not check qualifications or eligibility. The PDF and extracted profile are not saved.
 
 
-After signing in, open **Jobs → Browse all 102 companies**. The directory includes every interview-practice company and stays available while the feed loads. Search by company name or a short name such as TechM, L&T, LTM, LTIMindtree or LTTS. Shortcuts switch to the selected employer and clear prior filters.
+After signing in, open **Jobs → Browse all 112 companies**. The directory includes every interview-practice company and stays available while the feed loads. Search by company name or a short name such as CTS, TechM, L&T, LTM, LTIMindtree or LTTS. Company shortcuts keep your role, experience and date filters.
 
-PrepHire checks 57 employers automatically, including 27 Greenhouse boards, 23 SmartRecruiters boards, Amazon, Google, Wipro, KPIT, Tech Mahindra, LTM and LTTS. The other 45 entries, including Larsen & Toubro (L&T), open official career sites and do not add to the job counts. L&T, LTM and L&T Technology Services have separate entries.
+PrepHire checks 68 employers automatically, including 27 Greenhouse boards, 34 SmartRecruiters boards, Amazon, Google, Wipro, KPIT, Tech Mahindra, LTM and LTTS. The other 44 entries, including Cognizant India and Larsen & Toubro (L&T), open official career sites and do not add to the job counts. L&T, LTM and L&T Technology Services have separate entries.
 
 Search by title, city or company. The entry-level filter uses the advertised minimum experience of up to one year where available and estimates from titles elsewhere. Internship filtering uses titles. KPIT and Tech Mahindra provide short summaries, so paste the full requirements for a more complete résumé comparison. Tech Mahindra shows a selection of publicly displayed jobs. Use **Find on TechM** to locate the title and apply on the employer's website. Wipro titles and cities come from indexed links that may include closed vacancies. Confirm availability with each employer.
 
@@ -72,7 +77,7 @@ Search by title, city or company. The entry-level filter uses the advertised min
 
 The Jobs page requires internet access. It checks public boards when opened, shares results for up to 10 minutes and refreshes while the page is open. Manual refresh is limited to once per minute. If a source is unavailable or incomplete, the page names it and shows the results that loaded. The board list is in `JobFeed.java`, additional employer links are in `CAREER_SITES.json`, and the search parsers are in `IndiaCareers.java`. Paginated searches are limited to 50 pages per source per refresh.
 
-To test job parsing, dates, links and résumé matching without contacting employers, run `.\checks\Run-JobChecks.ps1` from `prephire-java` after building with JDK 21.
+Run `node checks/JobRoleChecks.js` from `prephire-java` to check role searches and suggestions. To test job parsing, dates, links and résumé matching without contacting employers, run `.\checks\Run-JobChecks.ps1` after building with JDK 21.
 
 ## Resume match
 

@@ -8,12 +8,17 @@
 @keyframes spin { to { transform: rotate(360deg) } }
 @media (prefers-reduced-motion: reduce) { #refresh:disabled svg { animation: none } }
 .openings .filters { margin-top: 1.45rem; padding: 1.3rem 1.45rem 1.15rem }
-.fields { display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 1rem }
+.fields { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, .85fr); gap: 1rem }
 .fields label, .dates label { font-size: .9rem; min-width: 0 }
 .openings .filters input, .openings .filters select { color: var(--ink); margin: .4rem 0 0; padding: 0 .8rem; height: 2.95rem; background: white; border-color: #bdcfc5; font-weight: 400; font-size: .96rem }
 .search { position: relative; display: block }
 .search svg { position: absolute; top: calc(50% + .2rem); transform: translateY(-50%); left: .85rem; color: #5d746c }
-.openings #search { padding-left: 2.4rem }
+.role-field { position: relative; min-width: 0 }
+.openings #job-role { padding-left: 2.4rem }
+#role-options { position: absolute; z-index: 2; width: 100%; top: calc(100% + .4rem); margin: 0; padding: .3rem; list-style: none; max-height: min(18rem, 40vh); overflow-y: auto; background: white; border: 1px solid #bdcfc5; border-radius: .65rem; box-shadow: 0 8px 22px #143c3721 }
+#role-options li { padding: .6rem .7rem; font-size: .92rem; line-height: 1.35; border-radius: .4rem; cursor: pointer; overflow-wrap: anywhere }
+#role-options li:hover { background: #eef6f1 }
+#role-options [aria-selected=true] { color: #114e3d; background: #d9efe2 }
 .dates { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: 1.15rem }
 .dates button { border-color: #d2ded6; padding: .48rem .75rem; font-size: .87rem }
 .dates [aria-pressed=true] { background: #e3f4e9; border-color: #7ab699; color: #114e3d }
@@ -48,7 +53,7 @@
 .feed-status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; margin: 1rem .15rem; color: #47645a; font-size: .86rem }
 #warning { background: #fff1d9; border: 1px solid #efdbb4; color: #764319; padding: .75rem 1rem; border-radius: 10px; font-size: .91rem; margin-bottom: 1rem }
 .openings .results { padding: 0 1.45rem }
-.list-title { padding: 1.1rem 0 }
+.list-title { padding: 1.1rem 0; overflow-wrap: anywhere }
 .list-title .muted { font-size: .83rem }
 #jobs { margin: 0; padding: 0; list-style: none }
 .listing { border-top: 1px solid #e2ebe5; padding: 1.22rem 0; display: grid; align-items: center; grid-template-columns: 2.7rem minmax(0, 1fr) 7rem auto; gap: 1rem }
@@ -71,12 +76,13 @@
 #empty button { margin-top: 1rem }
 #more span { margin-left: .75rem; font-size: .84rem }
 .openings .note { margin: 1rem 0; font-size: .84rem }
+@media (max-width: 960px) {
+    .fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
 @media (max-width: 885px) {
     .listing { grid-template-columns: 2.7rem minmax(0, 1fr) auto; gap: .75rem }
     .listing time { grid-column: 2 }
     .listing .actions { grid-column: 3; grid-row: 1 / span 2; flex-direction: column-reverse; gap: .6rem }
-    .fields { grid-template-columns: repeat(2,minmax(0,1fr)) }
-    .fields label:first-child { grid-column: 1 / -1 }
 }
 @media (max-width: 620px) {
     .portals { gap: .4rem .85rem; font-size: .82rem }
@@ -88,6 +94,7 @@
     .intro { align-items: start; gap: .75rem }
     .openings h1 { font-size: 1.95rem }
     .fields { gap: .7rem }
+    .role-field, .fields .keyword { grid-column: 1 / -1 }
     .openings .fields select { font-size: .85rem; padding: 0 .4rem }
     .dates { gap: .6rem .4rem }
     .dates label { margin-left: 0; font-size: .83rem; gap: .3rem }

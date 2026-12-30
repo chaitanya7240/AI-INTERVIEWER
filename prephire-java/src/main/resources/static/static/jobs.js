@@ -1,22 +1,90 @@
 const field = id => document.getElementById(id);
+const jobRole = field("job-role");
+const roleOptions = field("role-options");
 const search = field("search");
 const company = field("company");
-const role = field("role");
+const experience = field("experience");
 const date = field("date");
 const list = field("jobs");
 const results = document.querySelector(".results");
 const pageSize = 25;
 const day = new Intl.DateTimeFormat("en-IN", {timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric"});
 const time = new Intl.DateTimeFormat("en-IN", {timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit"});
-const internships = /\b(?:interns?|internships?|apprentice(?:ship)?s?)\b/i;
-const junior = /\b(?:junior|jr|freshers?|trainee|graduate|new grad|entry[ -]level|early careers?|campus hire|(?:engineer|analyst|developer|specialist|sde|swe)[ -](?:1|i))\b/i;
-const senior = /\b(?:senior|sr|principal|staff|lead|manager|director|head|architect|vp)\b/i;
 let feed;
 let mode = "all";
 let limit = pageSize;
 let timer;
 let fetching = false;
 
+let matchingJobs = [];
+let suggest = false;
+
+function highlightRole(option) {
+    const previous = roleOptions.querySelector('[aria-selected="true"]');
+    if (previous) previous.setAttribute("aria-selected", "false");
+    if (option) {
+        option.setAttribute("aria-selected", "true");
+        jobRole.setAttribute("aria-activedescendant", option.id);
+        option.scrollIntoView({block: "nearest"});
+    } else {
+        jobRole.removeAttribute("aria-activedescendant");
+    }
+}
+
+function showRoles(open) {
+    suggest = open;
+    const titles = open ? suggestedRoles(matchingJobs, jobRole.value) : [];
+    const active = roleOptions.querySelector('[aria-selected="true"]')?.textContent;
+    roleOptions.hidden = !titles.length;
+    jobRole.setAttribute("aria-expanded", !roleOptions.hidden);
+    roleOptions.replaceChildren(...titles.map((title, i) => {
+        const option = document.createElement("li");
+        option.id = "role-option-" + i;
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", "false");
+        option.textContent = title;
+        return option;
+    }));
+    highlightRole([...roleOptions.children].find(option => option.textContent === active));
+}
+
+function chooseRole(option) {
+    if (option) jobRole.value = option.textContent;
+    showRoles(false);
+    filter();
+}
+
+jobRole.addEventListener("focus", () => showRoles(true));
+jobRole.addEventListener("click", () => { if (!suggest) showRoles(true); });
+jobRole.addEventListener("blur", () => showRoles(false));
+jobRole.addEventListener("input", () => {
+    suggest = true;
+    highlightRole(null);
+    filter();
+});
+jobRole.addEventListener("keydown", event => {
+    if (event.isComposing) return;
+    if (event.key === "Escape" && !roleOptions.hidden) {
+        event.preventDefault();
+        showRoles(false);
+    } else if (event.key === "Enter") {
+        event.preventDefault();
+        chooseRole(roleOptions.querySelector('[aria-selected="true"]'));
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (roleOptions.hidden) showRoles(true);
+        if (roleOptions.hidden) return;
+        event.preventDefault();
+        const active = roleOptions.querySelector('[aria-selected="true"]');
+        highlightRole(event.key === "ArrowDown"
+            ? active?.nextElementSibling || roleOptions.firstElementChild
+            : active?.previousElementSibling || roleOptions.lastElementChild);
+    }
+});
+// Keep focus on the input until the option's click has been handled.
+roleOptions.addEventListener("mousedown", event => event.preventDefault());
+roleOptions.addEventListener("click", event => {
+    if (event.target.matches('[role="option"]')) chooseRole(event.target);
+});
 
 const employers = [...company.options].slice(1).map(option => ({
     name: option.value, board: option.dataset.board, site: option.dataset.site
@@ -73,8 +141,8 @@ const cognizantPrefix = /^(?:cognizant(?:\s+technology\s+solutions)?|cts|cogzini
 
 function cognizantSearch(site) {
     // Cognizant applies India and keyword filters in the browser. Send only a keyword on click.
-    const keyword = search.value.trim().replace(cognizantPrefix, "").trim()
-        || ({junior: "Graduate", intern: "Intern"}[role.value] || "");
+    const keyword = jobRole.value.trim() || search.value.trim().replace(cognizantPrefix, "").trim()
+        || ({junior: "Graduate", intern: "Intern"}[experience.value] || "");
     const links = document.createElement("span");
     links.className = "shortcuts";
     links.style.justifyContent = "center";
@@ -135,9 +203,9 @@ field("directory").addEventListener("keydown", event => {
 document.querySelector(".filters").addEventListener("click", event => {
     const button = event.target.closest("button[data-pick]");
     if (!button) return;
+    const keyword = companyQuery(search.value);
+    if (keyword && employers.some(entry => companyQuery(entry.name) === keyword)) search.value = "";
     company.value = button.dataset.pick;
-    search.value = role.value = date.value = "";
-    mode = "all";
     if (!field("directory").hidden) {
         browse(false);
         field("browse").focus();
@@ -243,34 +311,30 @@ function row(job) {
     return item;
 }
 
-function normalize(text) {
-    return text.toLowerCase().replaceAll("bangalore", "bengaluru").replaceAll("gurgaon", "gurugram");
-}
-
 function render() {
     const selected = showCompany();
     const cognizant = selected?.name === "Cognizant";
     const external = selected && (!selected.board || cognizant);
-    const terms = (selected && !company.value ? "" : normalize(search.value).trim()
-        .replace(/\b(?:cts|cogzinint|cognizent)\b/g, "cognizant")
-        .replace(/\btech\s*m(?:ahindra)?\b/g, "tech mahindra")).split(/\s+/);
     const chosenDate = mode === "today" ? feed?.today : date.value;
     field("date-note").hidden = !chosenDate || external;
-    if (!feed && !external) return;
-    const filtered = external ? [] : feed.jobs.filter(job => {
-        if (chosenDate && job.posted !== chosenDate) return false;
-        if (selected && job.company !== selected.name) return false;
-        if (role.value === "junior") {
-            const years = job.summary?.experience.match(/^(\d+)/);
-            if (senior.test(job.title) || (years ? Number(years[1]) > 1 : !junior.test(job.title))) return false;
-        }
-        if (role.value === "intern" && !internships.test(job.title)) return false;
-        const text = normalize([job.company, job.title, job.location, job.summary?.skills].join(" "));
-        return terms.every(term => text.includes(term));
-    });
     field("all").setAttribute("aria-pressed", mode === "all");
     field("today").setAttribute("aria-pressed", mode === "today");
     date.classList.toggle("active", mode === "date");
+    if (!feed && !external) {
+        field("empty").hidden = true;
+        field("count").textContent = fetching ? "Loading openings." : "Openings unavailable";
+        return;
+    }
+    const query = jobRole.value.trim();
+    const openings = external ? [] : filterOpenings(feed.jobs, {
+        role: query, company: selected?.name, experience: experience.value,
+        keyword: selected && !company.value ? "" : search.value
+    });
+    field("total").textContent = external ? "" : openings.length;
+    field("new").textContent = external ? "" : openings.filter(job => job.posted === feed.today).length;
+    const filtered = chosenDate ? openings.filter(job => job.posted === chosenDate) : openings;
+    matchingJobs = filtered;
+    if (suggest) showRoles(true);
     let order = "Newest first";
     if (selectedSkills.size && !external) {
         const counts = new Map(filtered.map(job => [job, matchesFor(job).length]));
@@ -282,7 +346,7 @@ function render() {
     const size = filtered.length;
     field("count").textContent = cognizant ? "Cognizant India openings" : external ? selected.name
         : size === 0 && feed.pending ? "Checking for openings…"
-        : size + (size === 1 ? " opening" : " openings");
+        : size + (size === 1 ? " opening" : " openings") + (query ? " for “" + query + "”" : "");
     list.replaceChildren(...filtered.slice(0, limit).map(row));
     field("more").hidden = size <= limit;
     field("progress").textContent = "Showing " + Math.min(size, limit) + " of " + size;
@@ -296,6 +360,8 @@ function render() {
             ? "We could not load all openings for " + selected.name + ". Check the careers link above."
             : feed.unavailable.length === feed.sources && !feed.jobs.length
             ? "Could not load any employer boards. Try refreshing in a minute."
+            : query && !openings.length
+            ? "No job titles match these filters. Try a shorter role or remove another filter."
             : "No listings match these filters. Try another date or show all open jobs.";
     }
 }
@@ -307,7 +373,8 @@ function filter() {
 
 function clearFilters() {
     browse(false);
-    search.value = company.value = role.value = date.value = "";
+    showRoles(false);
+    jobRole.value = search.value = company.value = experience.value = date.value = "";
     mode = "all";
     filter();
 }
@@ -315,8 +382,6 @@ function clearFilters() {
 function update(data) {
     feed = data;
     const loaded = feed.sources - feed.pending;
-    field("total").textContent = feed.jobs.length;
-    field("new").textContent = feed.jobs.filter(job => job.posted === feed.today).length;
     date.max = feed.today;
     const checked = new Date(feed.checkedAt);
     field("updated").textContent = day.format(checked) + " · " + time.format(checked) + " IST";
@@ -374,7 +439,7 @@ async function load(refresh = false) {
 }
 
 search.addEventListener("input", filter);
-for (const control of [role, company]) control.addEventListener("change", filter);
+for (const control of [experience, company]) control.addEventListener("change", filter);
 date.addEventListener("change", () => {
     mode = date.value ? "date" : "all";
     filter();
