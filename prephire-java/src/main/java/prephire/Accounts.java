@@ -15,7 +15,9 @@ final class Accounts {
     private static final Path FILE = DATA.resolve("users.json");
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String METHOD = "scrypt:32768:8:1";
-    record Profile(String name,String college,String regNo,String owner) {}
+    record Profile(String name,String college,String regNo,String owner) implements Serializable {
+        @Serial private static final long serialVersionUID = 1L;
+    }
     interface Database {
         void importAccounts(ArrayNode existing);
         boolean insert(ObjectNode account);

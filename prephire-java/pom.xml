@@ -13,6 +13,17 @@
     <dependency><groupId>org.openpnp</groupId><artifactId>opencv</artifactId><version>4.9.0-0</version></dependency>
   </dependencies>
   <profiles>
+    <!-- Only the hosted PostgreSQL build needs to share sessions across instances. -->
+    <profile>
+      <id>shared-sessions</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.springframework.session</groupId>
+          <artifactId>spring-session-jdbc</artifactId>
+          <scope>runtime</scope>
+        </dependency>
+      </dependencies>
+    </profile>
     <profile>
       <id>postgres</id>
       <dependencies>

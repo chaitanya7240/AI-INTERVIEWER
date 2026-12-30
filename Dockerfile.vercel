@@ -4,7 +4,7 @@ COPY prephire-java/pom.xml ./
 COPY prephire-java/src ./src
 # Preview deployments have no access to the production database.
 RUN mvn -B -ntp package && cp target/prephire-1.0.0.jar /preview.jar \
-    && mvn -B -ntp -Ppostgres clean package
+    && mvn -B -ntp -Ppostgres,shared-sessions clean package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

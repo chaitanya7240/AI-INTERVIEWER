@@ -34,6 +34,7 @@ From `prephire-java`, run the JavaScript checks using Node.js. The PowerShell ch
 node checks/PracticeChecks.js
 node checks/AnswerChecks.js
 node checks/JobRoleChecks.js
+node checks/JobLoadingChecks.js
 .\checks\Run-ResumeChecks.ps1
 .\checks\Run-JobChecks.ps1
 ```
@@ -104,4 +105,6 @@ mvn -Ppostgres clean package
 java -jar target/prephire-1.0.0.jar
 ```
 
-This build creates `prephire_accounts` and imports existing local users on startup. Repeated imports preserve the existing account and report owner. A conflicting owner stops the import. New accounts go into PostgreSQL. The database build stores new PDF reports, scores and dates in `prephire_reports`. Opening a dashboard or history page copies that account's existing local reports into the database and leaves the original files in place. Repeated saves of the same attempt preserve the original report. Keep the database private and back it up. Web sessions still use server memory. Use the PostgreSQL build for subsequent runs to access accounts created in that database.
+This build creates `prephire_accounts` and imports existing local users on startup. Repeated imports preserve the existing account and report owner. A conflicting owner stops the import. New accounts go into PostgreSQL. The database build stores new PDF reports, scores and dates in `prephire_reports`. Opening a dashboard or history page copies that account's existing local reports into the database and leaves the original files in place. Repeated saves of the same attempt preserve the original report. Keep the database private and back it up. Use the PostgreSQL build for subsequent runs to access accounts created in that database.
+
+Local builds keep sessions in server memory. The production Vercel build uses `-Ppostgres,shared-sessions` to share sign-ins across server instances and restarts. On first startup it creates `prephire_session` and `prephire_session_attributes` in the existing database. Users with an old in-memory session need to sign in once after the switch. If a session expires during a Jobs refresh, the page keeps the current results visible and offers a sign-in link.

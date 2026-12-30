@@ -32,7 +32,10 @@ final class JobFeed {
         }
     }
     private static final List<Board> BOARDS = List.of(
+        // Mix single-request feeds with paginated boards in the first five workers.
+        new Board("twilio", "Twilio"),
         Board.smart("ServiceNow", "ServiceNow"),
+        new Board("zscaler", "Zscaler"),
         Board.smart("phonepelimited", "PhonePe"),
         Board.smart("SWIGGY", "Swiggy"),
         Board.smart("T-SystemsICTIndiaPvtLtd1", "T-Systems India"),
@@ -50,8 +53,6 @@ final class JobFeed {
         new Board("amazon", "Amazon", "www.amazon.jobs"),
         new Board("google", "Google", "www.google.com"),
         new Board("wipro", "Wipro", "careers.wipro.com"),
-        new Board("twilio", "Twilio"),
-        new Board("zscaler", "Zscaler"),
         new Board("newrelic", "New Relic"),
         new Board("okta", "Okta", "www.okta.com"),
         new Board("mongodb", "MongoDB", "www.mongodb.com"),
@@ -275,12 +276,14 @@ final class JobFeed {
         }
     }
 
-    // All signed-in visitors share one refresh. Return completed boards while the rest load.
-    synchronized Listings current(boolean refresh, String snapshot, Set<String> seen) {
-        Instant now = Instant.now();
-        LocalDate today = now.atZone(INDIA).toLocalDate();
+    // Start the same shared refresh while the Jobs page is being rendered.
+    synchronized void warmUp() {
+        startIfDue(Instant.now(), false);
+    }
+
+    private void startIfDue(Instant now, boolean refresh) {
         if (checkedAt == null || (feeds.values().stream().allMatch(CompletableFuture::isDone)
-                && (!today.equals(checkedAt.atZone(INDIA).toLocalDate())
+                && (!now.atZone(INDIA).toLocalDate().equals(checkedAt.atZone(INDIA).toLocalDate())
                 || !now.isBefore(checkedAt.plus(refresh ? Duration.ofMinutes(1) : REFRESH_INTERVAL))))) {
             checkedAt = now;
             for (var board : BOARDS) {
@@ -290,6 +293,13 @@ final class JobFeed {
                 feeds.put(board, CompletableFuture.supplyAsync(() -> load(board), pool));
             }
         }
+    }
+
+    // All signed-in visitors share one refresh. Return completed boards while the rest load.
+    synchronized Listings current(boolean refresh, String snapshot, Set<String> seen) {
+        Instant now = Instant.now();
+        startIfDue(now, refresh);
+        LocalDate today = now.atZone(INDIA).toLocalDate();
         var jobs = new ArrayList<Job>();
         var unavailable = new ArrayList<String>();
         int pending = 0;

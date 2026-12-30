@@ -14,6 +14,8 @@ let mode = "all";
 let limit = pageSize;
 let timer;
 let fetching = false;
+let retryDelay = 2000;
+const sessionNotice = field("session-notice");
 
 let matchingJobs = [];
 let suggest = false;
@@ -390,6 +392,9 @@ async function load(refresh = false) {
     field("refresh").disabled = true;
     results.setAttribute("aria-busy", "true");
     let pending = false;
+    let nextCheck = 600000;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
         const params = new URLSearchParams();
         if (refresh) params.set("refresh", "true");
@@ -397,35 +402,50 @@ async function load(refresh = false) {
             params.set("snapshot", feed.checkedAt);
             params.set("seen", [...new Set(feed.jobs.map(job => job.board))].join(","));
         }
-        const response = await fetch("/jobs/open" + (params.size ? "?" + params : ""), {cache: "no-store"});
+        const response = await fetch("/jobs/open" + (params.size ? "?" + params : ""), {
+            cache: "no-store", signal: controller.signal
+        });
         if (response.status === 401) {
-            location.assign("/auth");
+            // A background poll must never navigate away from the user's search.
+            nextCheck = null;
+            sessionNotice.hidden = false;
+            field("warning").hidden = true;
+            field("status").textContent = "Updates paused";
+            if (!feed?.jobs.length) field("count").textContent = "Sign in to load openings";
             return;
         }
         if (!response.ok) throw new Error();
         const data = await response.json();
+        sessionNotice.hidden = true;
         if (feed?.pending && data.checkedAt === feed.checkedAt) {
             // The server only sends newly completed boards during this refresh.
+            const added = data.jobs.length;
             data.jobs = feed.jobs.concat(data.jobs)
-                .filter(job => !job.deadline || Date.parse(job.deadline) > Date.now())
-                .sort((a, b) => (b.posted || "").localeCompare(a.posted || "")
+                .filter(job => !job.deadline || Date.parse(job.deadline) > Date.now());
+            if (added) data.jobs.sort((a, b) => (b.posted || "").localeCompare(a.posted || "")
                     || (b.published || "").localeCompare(a.published || "")
                     || a.company.localeCompare(b.company) || a.title.localeCompare(b.title));
         }
-        pending = data.pending > 0;
         const recent = refresh && feed?.checkedAt === data.checkedAt;
         update(data);
+        retryDelay = 2000;
+        pending = data.pending > 0;
+        if (pending) nextCheck = data.jobs.length ? 1600 : 600;
         if (recent && !pending) field("status").textContent += " · Checked within the last minute";
-    } catch {
+    } catch (error) {
+        console.error("Could not load job openings", error);
+        nextCheck = retryDelay;
+        retryDelay = Math.min(retryDelay * 2, 30000);
         field("warning").hidden = false;
-        field("warning").textContent = "Could not refresh job openings. Check your connection and try again.";
+        field("warning").textContent = "Could not refresh job openings. Retrying in " + nextCheck / 1000 + " seconds.";
         field("status").textContent = feed ? "Showing the last results received" : "Job boards unavailable";
         if (!feed) field("count").textContent = "Openings unavailable";
     } finally {
+        clearTimeout(timeout);
         fetching = false;
         field("refresh").disabled = pending;
         results.setAttribute("aria-busy", pending);
-        timer = setTimeout(() => load(), pending ? 1600 : 600000);
+        if (nextCheck !== null) timer = setTimeout(() => load(), nextCheck);
     }
 }
 
@@ -447,6 +467,6 @@ field("load-more").addEventListener("click", () => {
     render();
 });
 document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && (!feed || Date.now() - Date.parse(feed.checkedAt) >= 600000)) load();
+    if (!document.hidden && (!sessionNotice.hidden || !feed || Date.now() - Date.parse(feed.checkedAt) >= 600000)) load();
 });
 load();

@@ -34,7 +34,10 @@ document.querySelectorAll("[data-mode]").forEach(button => button.onclick = () =
             try {
                 const res = await fetch('/handle_auth', { method: 'POST', body: formData });
                 const data = await res.json();
-                if (res.ok && data.redirect) window.location.href = data.redirect;
+                if (res.ok && data.redirect) {
+                    const returnToJobs = new URLSearchParams(window.location.search).get("next") === "jobs";
+                    window.location.href = returnToJobs ? "/jobs" : data.redirect;
+                }
                 else alert(data.msg);
             } catch {
                 alert("Could not reach the server. Please try again.");

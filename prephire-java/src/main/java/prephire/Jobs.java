@@ -21,7 +21,8 @@ final class Jobs {
     @GetMapping
     String page(HttpSession session, HttpServletResponse response, Model model) {
         response.setHeader("Cache-Control", "no-store");
-        if (session.getAttribute("user") == null) return "redirect:/auth";
+        if (session.getAttribute("user") == null) return "redirect:/auth?next=jobs";
+        feed.warmUp();
         model.addAttribute("employers", JobFeed.employers());
         return "jobs";
     }
@@ -30,9 +31,10 @@ final class Jobs {
     ResponseEntity<?> listings(@RequestParam(defaultValue = "false") boolean refresh,
                                @RequestParam(defaultValue = "") String snapshot,
                                @RequestParam(defaultValue = "") Set<String> seen,
-                               HttpSession session, HttpServletResponse response) {
+                               @SessionAttribute(name = "user", required = false) Accounts.Profile user,
+                               HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
-        if (session.getAttribute("user") == null) return ResponseEntity.status(401).build();
+        if (user == null) return ResponseEntity.status(401).build();
         return ResponseEntity.ok(feed.current(refresh, snapshot, seen));
     }
 

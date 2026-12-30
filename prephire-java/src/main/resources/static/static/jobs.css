@@ -51,7 +51,7 @@
 .openings #date-note { margin-top: .6rem; font-size: .86rem }
 .indexed { font-size: .8rem; color: #785016 }
 .feed-status { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; margin: 1rem .15rem; color: #47645a; font-size: .86rem }
-#warning { background: #fff1d9; border: 1px solid #efdbb4; color: #764319; padding: .75rem 1rem; border-radius: 10px; font-size: .91rem; margin-bottom: 1rem }
+#warning, #session-notice { background: #fff1d9; border: 1px solid #efdbb4; color: #764319; padding: .75rem 1rem; border-radius: 10px; font-size: .91rem; margin-bottom: 1rem }
 .openings .results { padding: 0 1.45rem }
 .list-title { padding: 1.1rem 0; overflow-wrap: anywhere }
 .list-title .muted { font-size: .83rem }

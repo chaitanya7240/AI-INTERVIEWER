@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Job openings in India | PrepHire</title>
-    <link rel="stylesheet" href="/static/studio.css">
-    <link rel="stylesheet" href="/static/jobs.css">
-    <script defer src="/static/job-roles.js"></script>
-    <script defer src="/static/jobs.js"></script>
+    <link rel="stylesheet" th:href="@{/static/studio.css}">
+    <link rel="stylesheet" th:href="@{/static/jobs.css}">
+    <script defer th:src="@{/static/job-roles.js}"></script>
+    <script defer th:src="@{/static/jobs.js}"></script>
 </head>
 <body class="workspace openings">
 <header th:replace="~{progress :: navigation('jobs')}"></header>
@@ -106,6 +106,9 @@
         <span id="updated"></span>
     </div>
     <p id="warning" role="alert" hidden></p>
+    <p id="session-notice" role="alert" hidden>
+        Your session has expired. <a href="/auth?next=jobs">Sign in to reload jobs</a>.
+    </p>
     <section class="card results" aria-labelledby="count" aria-busy="true">
         <div class="section-heading list-title">
             <h2 id="count" aria-live="polite">Loading openings…</h2>
